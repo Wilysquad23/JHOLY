@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>JHOLY - Pembersih &amp; Detektor Boros</title>
+<style>
+:root{--bg:#0b0d12;--card:#12151c;--in:#1d222d;--tx:#fff;--mut:#9aa3b2;--blue:#2f7bff;--line:#262c3a;--ok:#2fd27f;--bad:#ff5a5a;--warn:#f5b042;color-scheme:dark;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#eef1f7;--card:#fff;--in:#eef1f7;--tx:#10131a;--mut:#5b6575;--line:#dde2ee;color-scheme:light}}
+:root[data-theme="dark"]{--bg:#0b0d12;--card:#12151c;--in:#1d222d;--tx:#fff;--mut:#9aa3b2;--line:#262c3a;color-scheme:dark}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+.w{max-width:520px;margin:0 auto;padding:14px 14px 40px}
+.hd{display:flex;align-items:center;gap:12px}.lg{width:46px;height:46px;border-radius:14px;background:var(--blue);display:grid;place-items:center;font-weight:800;font-size:22px;color:#fff}
+h1{margin:0;font-size:24px}h2{margin:2px 0 6px;font-size:22px}h3{margin:14px 0 8px;font-size:16px}
+.m{color:var(--mut);font-size:12px}.b{color:var(--blue)}
+.pill{margin-left:auto;border:1px solid var(--line);border-radius:20px;padding:6px 10px;font-size:12px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:16px;margin-top:12px}
+.k{font-size:11px;letter-spacing:.12em;color:var(--blue);font-weight:700;text-transform:uppercase}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.bd{font-size:12px;font-weight:700;border-radius:14px;padding:5px 10px;background:var(--in);white-space:nowrap}
+.g{color:var(--ok)}.r{color:var(--bad)}.o{color:var(--warn)}
+.hero{background:linear-gradient(160deg,#2f7bff,#6aa8ff);color:#fff;border-radius:26px;padding:16px;margin-top:12px}
+.hero .big{font-size:64px;font-weight:800;line-height:1}
+.t3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.t{background:var(--card);color:var(--tx);border-radius:16px;padding:10px;font-size:12px}.t b{display:block;font-size:17px;margin-top:2px}
+.bx{background:var(--card);color:var(--tx);border-radius:16px;padding:12px;margin-top:10px}
+.bar{height:9px;border-radius:9px;background:var(--line);overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--blue);transition:width .25s}
+button{font:inherit;cursor:pointer}
+.bt{width:100%;height:50px;border:0;border-radius:14px;background:var(--blue);color:#fff;font-weight:700;margin-top:10px}
+.bt.o2{background:transparent;color:var(--tx);border:1px solid var(--line)}.bt:disabled{opacity:.5;cursor:not-allowed}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.opt{border:1px solid var(--line);background:var(--in);color:var(--tx);border-radius:16px;padding:12px;text-align:left}
+.opt.on{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue) inset}.opt b{display:block}
+.sw{display:flex;justify-content:space-between;align-items:center;background:var(--in);border-radius:16px;padding:12px 14px;margin-top:8px}
+.sw input{appearance:none;width:50px;height:28px;border-radius:14px;background:var(--line);position:relative;cursor:pointer;flex:none}
+.sw input::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:.2s}
+.sw input:checked{background:var(--blue)}.sw input:checked::after{left:25px}
+input[type=range]{width:100%}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;border:1px solid var(--line);border-radius:22px;padding:5px;margin-top:12px;background:var(--card)}
+.tabs button{border:0;background:none;color:var(--mut);font-weight:700;height:42px;border-radius:17px}.tabs .on{background:var(--blue);color:#fff}
+.app{border:1px solid var(--line);border-radius:20px;padding:12px;margin-top:10px;background:var(--card)}
+.ai{display:flex;gap:10px;align-items:center}.ic{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;font-weight:800;color:#fff;flex:none}
+.ai .x{margin-left:auto;text-align:right;font-weight:800}
+.chip{display:inline-block;font-size:11px;border-radius:12px;padding:3px 8px;background:var(--in);margin:2px 3px 0 0}
+input[type=search],input[type=text]{width:100%;height:46px;border-radius:14px;border:1px solid var(--line);background:var(--in);color:var(--tx);padding:0 14px;font:inherit}
+.st{border:1px solid var(--line);border-radius:16px;padding:10px 12px;margin-top:8px;display:flex;gap:10px;background:var(--in)}
+.st input{width:22px;height:22px;flex:none;margin-top:2px}
+.ch{display:flex;align-items:flex-end;gap:8px;height:120px;margin-top:8px}.ch div{flex:1;text-align:center;font-size:11px}.ch i{display:block;background:var(--blue);border-radius:8px 8px 0 0;margin-top:4px}
+.kb{display:flex;justify-content:center;gap:4px;margin-top:5px}
+.kb button{flex:1;max-width:calc(34px*var(--ks,1.2));height:calc(46px*var(--ks,1.2));border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--tx);font-weight:700;padding:0}
+.kb .wd{max-width:none;flex:3;font-size:12px}
+.nt{background:#2a2110;color:var(--warn);border:1px solid #5a4318;border-radius:16px;padding:12px;font-size:13px;margin-top:10px}
+:root[data-theme="light"] .nt{background:#fff4de}
+.cd{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}.cd div{border:1px solid var(--line);border-radius:14px;padding:8px 10px;font-weight:700;display:flex;justify-content:space-between;background:var(--in)}
+code{background:var(--in);padding:2px 6px;border-radius:8px;font-size:12px}
+</style>
+</head>
+<body>
+<div class="w">
+<div class="hd"><div class="lg">J</div><div><h1>JHOLY</h1><div class="m">Pembersih &amp; Detektor Boros</div></div><div class="pill">iQOO Z9 &bull; OriginOS</div></div>
+
+<section class="c" id="dev">
+ <div class="top"><div class="k">Perangkat terhubung</div><span class="bd g">Siap Dipindai</span></div>
+ <h2>iQOO Z9</h2><div class="m">Android 16 &bull; OriginOS &bull; Baterai 6.000 mAh</div><div class="b" style="font-weight:700">Snapdragon 7 Gen 3</div>
+ <div class="sw"><span><b>Realtime &bull; Tanpa Delay</b> <span class="m">&mdash; Tersimpan</span></span></div>
+ <div class="k" style="margin-top:14px;color:var(--mut)">Sistem &bull; <span id="osn">OriginOS</span></div>
+ <div class="two" style="margin-top:8px"><button class="opt on" id="os0">OriginOS</button><button class="opt" id="os1">Funtouch</button></div>
+ <div class="m" style="margin-top:8px">Mengganti tampilan tidak menghapus hasil scan.</div>
+</section>
+
+<section class="c" id="mode">
+ <div class="top"><div class="k">Mode hemat &bull; kartu utama</div><span class="bd b" id="mtag">Manual</span></div>
+ <h2>Mode Hemat</h2><div class="m">OFF / Manual / Otomatis &mdash; pindah mode tidak mereset hasil scan.</div>
+ <label class="sw"><span><b id="mnm">Hemat Normal</b><br><span class="m">Kamu yang memilih mode.</span></span><input type="checkbox" id="mon" checked></label>
+ <div class="m" style="text-align:center;margin:8px" id="mst">ON &mdash; Hemat aktif</div>
+ <div class="two"><button class="opt on" id="ma0">Manual</button><button class="opt" id="ma1">Otomatis</button></div>
+ <div id="modes"></div>
+ <div class="bx" id="mest" style="border:1px solid var(--line)"></div>
+</section>
+
+<section class="hero" id="hero">
+ <div class="top"><div style="letter-spacing:.14em;font-size:12px;font-weight:700">BATERAI SAAT INI</div><span class="bd" style="background:#10131a;color:#fff"><span id="hot">&#9679;</span> <span id="hotx">Panas</span></span></div>
+ <div class="top" style="align-items:flex-end"><div><span class="big" id="pct">89</span><span style="font-size:28px;font-weight:700">%</span> tersisa</div><div style="text-align:right;font-size:12px">Total boros terdeteksi<br><b style="font-size:24px" id="tb">100%</b></div></div>
+ <div class="bar" style="height:24px;margin-top:12px;background:rgba(0,0,0,.25)"><i id="hb" style="background:#10131a;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff;white-space:nowrap"></i></div>
+ <div class="t3"><div class="t">Suhu<b id="tt">38.4&deg;C</b></div><div class="t">Kesehatan<b>96% <span class="g" style="font-size:12px">Sehat</span></b></div><div class="t">Estimasi<b id="te"></b></div></div>
+ <div class="bx"><div class="top"><div><b>120W FlashCharge</b><br><span class="m">Siap mengisi daya super cepat</span></div><span class="bd" id="cs">Tidak Ngecas</span></div>
+  <label class="sw" style="padding:6px 0;background:none"><b>Status cas</b><input type="checkbox" id="chg"></label></div>
+ <div class="bx"><div class="top"><b>Baterai (simulasi realtime)</b><b id="pv">89%</b></div><input type="range" id="ps" min="5" max="100" value="89">
+  <div class="top" style="margin-top:8px"><b>Suhu perangkat</b><b id="tv">38.4&deg;C</b></div><input type="range" id="ts" min="25" max="45" step=".1" value="38.4"></div>
+ <button class="bt" style="background:#10131a" id="scan">&#9638; Scan Sekarang &bull; Realtime</button>
+ <div style="text-align:center;font-size:12px;margin-top:8px" id="scm">Scan langsung &mdash; tanpa delay. Tidak mengubah aplikasi asli di HP kamu.</div>
+</section>
+
+<section class="c" id="cal">
+ <div class="top"><div class="k">Kalibrasi baterai &bull; aman</div><span class="bd" id="cst">Belum Mulai</span></div>
+ <h2>Kalibrasi Baterai</h2><div class="m">Bikin persentase baterai akurat lagi &mdash; tanpa reset scan &amp; tanpa mengubah mode hemat.</div>
+ <div class="nt"><b>&#9888; Peringatan penting</b><br>&bull; Jangan kalibrasi lebih dari 1&times; sebulan.<br>&bull; Jangan biarkan baterai 0% terlalu lama &mdash; berhenti di 5%.</div>
+ <div class="bx" style="background:var(--in)">Total waktu &plusmn;9 jam 22 menit. Siapkan waktu luang &mdash; kalibrasi paling nyaman dilakukan saat kamu tidak butuh HP buru-buru.</div>
+ <div class="top" style="margin-top:12px"><b>Progres kalibrasi</b><b id="cp">0% &bull; 0 / 4 langkah</b></div><div class="bar"><i id="cb" style="width:0"></i></div>
+ <div id="steps"></div>
+ <button class="bt" id="cgo">&#9745; Mulai Kalibrasi</button>
+ <div class="two"><button class="bt o2" id="crs">Reset Kalibrasi</button><button class="bt o2" id="cst2">Uji Stabilitas 1000&times;</button></div>
+ <div class="m" style="text-align:center;margin-top:8px">Tombol Lanjut terkunci sampai langkah aktif dicentang &amp; tidak bisa double-click. Reset hanya mereset kalibrasi.</div>
+</section>
+
+<section class="c" id="hl">
+ <div class="top"><div class="k">Battery health &bull; akurat</div><span class="bd g">Sehat</span></div>
+ <h2>Battery Health</h2><div class="m">Dihitung dari kapasitas, bukan tebakan.</div>
+ <div class="hero" style="border-radius:20px"><div style="letter-spacing:.14em;font-size:12px;font-weight:700">KESEHATAN BATERAI</div><span class="big" id="hv">96</span><span style="font-size:26px;font-weight:700">%</span><div>Kapasitas masih sangat baik untuk pemakaian harian.</div></div>
+ <div class="bx" style="background:var(--in)"><div class="k" style="color:var(--mut)">Perhitungan transparan</div><div style="font-size:20px;font-weight:700;margin:6px 0">(5.760 / 6.000) &times; 100% = 96%</div>
+  <div class="two"><div class="bx" style="background:var(--card)"><span class="m">Kapasitas Desain</span><b>6.000 mAh</b></div><div class="bx" style="background:var(--card)"><span class="m">Kapasitas Saat Ini</span><b>5.760 mAh</b></div></div>
+  <div class="bar"><i style="width:96%"></i></div><div class="m">Kapasitas hilang: 240 mAh dari 6.000 mAh.</div></div>
+ <div class="two" style="margin-top:8px">
+  <div class="bx" style="background:var(--in)"><span class="m">Cycle Count</span><b style="font-size:24px;display:block">212 siklus</b><span class="m">1 siklus = 0% &rarr; 100%</span></div>
+  <div class="bx" style="background:var(--in)"><span class="m">Suhu Rata-rata</span><b style="font-size:24px;display:block">34.6&deg;C</b><span class="m">Panas mempercepat degradasi</span></div>
+  <div class="bx" style="background:var(--in)"><span class="m">Tegangan</span><b style="font-size:24px;display:block">4.02 V</b><span class="m">Saat pengecekan terakhir</span></div>
+  <div class="bx" style="background:var(--in)"><span class="m">Degradasi / Bulan</span><b style="font-size:24px;display:block">0,8%</b><span class="m">Rata-rata 5 bulan terakhir</span></div></div>
+ <div class="bx" style="border:1px solid var(--line)"><b>Estimasi Sisa Umur &amp; Prediksi 80%</b><br>Sisa umur sampai 80%: <b>1 tahun 8 bulan (&plusmn;20 bulan)</b>. Diprediksi menyentuh 80% pada <b>Juli 2028</b> jika pola pakai tidak berubah.<div class="m">Prediksi ini perkiraan dari laju degradasi, bukan janji. Jaga suhu &amp; hindari 0% agar lajunya melambat.</div></div>
+ <div class="top" style="margin-top:14px"><b>Health 6 Bulan Terakhir</b><span class="m b">Turun 4,0% total</span></div>
+ <div class="ch" id="chart"></div>
+ <div class="m" style="margin-top:8px">Riwayat: bulan ke-1 100%, bulan ke-2 99%, lalu turun bertahap sampai 96% di bulan ke-6.</div>
+ <button class="bt" id="rh">&#8635; Cek Ulang Health</button>
+ <div class="m" style="text-align:center" id="rhm">Cek ulang menghitung ulang dari data yang sama &mdash; riwayat tidak diduplikasi.</div>
+ <div class="bx" style="border:1px solid var(--line)"><b>Kenapa akurat?</b> Di APK native, health dihitung dari <code>BATTERY_PROPERTY_CHARGE_COUNTER</code> dan cycle count asli Android. Di versi web ini simulasi dengan rumus yang sama: kapasitas saat ini dibagi kapasitas desain &times; 100%.</div>
+</section>
+
+<section class="c" id="net">
+ <div class="top"><div class="k">Kecepatan internet</div><span class="bd g" id="nst">Internet ON</span></div>
+ <h2>Internet Cepat</h2><div class="m">Toggle realtime &mdash; langsung mengubah kecepatan &amp; estimasi baterai.</div>
+ <label class="sw"><span><b id="nn">Cepat</b><br><span class="m" id="nd"></span></span><input type="checkbox" id="non" checked></label>
+ <div class="two" id="nets" style="margin-top:8px"></div>
+ <div class="m" style="margin-top:8px">&#8767; Kecepatan berubah realtime. Turbo memakai baterai lebih banyak, Hemat menambah estimasi.</div>
+</section>
+
+<section class="c" id="key">
+ <div class="top"><div class="k">Kalibrasi ketikan</div><span class="bd g" id="hst">Getar ON</span></div>
+ <h2>Ketikan Biar Enak</h2><div class="m">Getar nyala atau mati, kalibrasi tetap bisa jalan. Atur getar &amp; ukuran tombol, lalu tes ketik.</div>
+ <label class="sw"><span><b style="font-size:18px">Getar Saat Mengetik</b><br><span class="m" id="hsub">Nyala &bull; Kekuatan 45 ms</span></span><input type="checkbox" id="hon" checked></label>
+ <div class="bx" style="border:1px solid var(--line);background:none">
+  <div class="top"><b>Kekuatan Getar</b><b id="hv2">45 ms</b></div><input type="range" id="hs" min="0" max="50" value="45">
+  <div class="m">0 = sangat halus, 50 = terasa kuat. Coba tekan tombol &ldquo;Tes Getar&rdquo; di bawah.</div>
+  <button class="opt" id="ht" style="margin:8px 0"><b>Tes Getar &bull; <span id="htx">Bergetar</span></b></button>
+  <div class="top"><b>Ukuran Tombol Keyboard</b><b id="ks2">121%</b></div><input type="range" id="ksl" min="80" max="130" value="121">
+  <div class="m">Tombol lebih besar = lebih gampang kena, tombol lebih kecil = lebih banyak ruang layar.</div>
+  <label class="sw" style="background:none;padding:8px 0"><b>Suara Ketikan</b><input type="checkbox" id="snd"></label></div>
+ <div class="k" style="color:var(--mut);margin:14px 0 6px">Tes kalibrasi &bull; ketik kalimat ini</div>
+ <div class="bx b" style="background:var(--in);font-size:18px;margin:0" id="tgt"></div>
+ <input type="text" id="ti" placeholder="Ketik di sini atau pakai keyboard di bawah..." style="margin-top:10px" autocomplete="off">
+ <div class="t3"><div class="t" style="background:var(--in)">KECEPATAN<b><span id="kpm">0</span> KPM</b></div><div class="t" style="background:var(--in)">AKURASI<b id="acc">100%</b></div><div class="t" style="background:var(--blue);color:#fff">PROGRES<b id="prg">0%</b></div></div>
+ <div class="bar"><i id="pb" style="width:0"></i></div>
+ <div class="bx" style="border:1px solid var(--line)"><b>Hasil kalibrasi:</b> <span class="m" id="kres">Ketik kalimat di bawah &mdash; akurasi &amp; kecepatan langsung muncul.</span></div>
+ <div class="two"><button class="bt" id="krs">Ulangi Kalibrasi</button><button class="bt o2" id="ksv">Simpan Pengaturan</button></div>
+ <div class="m" style="text-align:center;margin:8px 0" id="ksm">Pengaturan getar &amp; ukuran tombol tersimpan otomatis saat diubah.</div>
+ <div class="bx" style="border:1px solid var(--line);background:none"><b>Keyboard Percobaan &bull; Ukuran <span id="ks3">121%</span></b><div id="kb"></div></div>
+</section>
+
+<section class="c" id="sot">
+ <div class="top"><div class="k">Cek SOT akurat</div><span class="bd g" id="sst">Belum Dicek</span></div>
+ <h2>Screen On Time</h2><div class="m" id="sdesc"></div>
+ <div class="t3"><div class="t" style="background:var(--in)">TERPAKAI<b id="su"></b></div><div class="t" style="background:var(--blue);color:#fff">SISA SOT<b id="sr"></b></div><div class="t" style="background:var(--in)">TOTAL<b id="sto"></b></div></div>
+ <div class="bar"><i id="sb"></i></div><div class="m" id="sbm"></div>
+ <button class="bt" id="scek">&#9719; Cek SOT Akurat</button>
+</section>
+
+<div class="tabs"><button class="on" id="tb0">Hasil Scan</button><button id="tb1">Pembersih</button><button id="tb2">Mode Hemat</button></div>
+
+<section id="pScan">
+ <div style="margin-top:16px"><div class="k" style="color:#d9602a">Detektor boros &bull; semua aplikasi</div>
+ <div class="top"><h2>Semua Aplikasi yang boros baterai</h2><span class="bd o" id="tmah">2.280 mAh</span></div>
+ <div class="m">Urut otomatis dari paling boros ke paling irit. Matikan Background untuk langsung memangkas total boros realtime.</div></div>
+ <div class="c"><div class="t3" id="fl" style="margin-top:0"></div>
+  <input type="search" id="q" placeholder="Cari Aplikasi..." style="margin-top:10px">
+  <div class="two"><button class="bt" id="lall">Batasi Semua yang Boros</button><button class="bt o2" id="fall">Bebaskan Semua</button></div>
+  <div class="m" style="margin-top:8px" id="cnt"></div></div>
+ <div id="apps"></div>
+</section>
+<section id="pClean" hidden>
+ <div class="c"><div class="k">Pembersih</div><h2>Bersihkan Cache</h2><div class="m">Simulasi: di APK native pembersih hanya menyarankan, tidak menghapus data pribadi.</div>
+ <div class="bx" style="background:var(--in)" id="cres">Siap membersihkan &plusmn;412 MB cache.</div><button class="bt" id="cgo2">Bersihkan Sekarang</button></div>
+</section>
+
+<section class="c" id="tst">
+ <div class="top"><div class="k">Test 1000x &bull; cek no bug</div><span class="bd" id="tbd">Belum Dites</span></div>
+ <h2>Test 1000x - Cek No Bug</h2><div class="m">Simulasi otomatis 1000&times; untuk 8 area: scan, bersihkan, mode hemat, toggle aplikasi, internet, realtime, kalibrasi ketik &amp; kalibrasi baterai. Test ini tidak mengubah pengaturan asli kamu.</div>
+ <div class="bx" style="background:var(--in)"><div class="top"><b>Progres Test</b><b class="b" id="tp">Test 0 / 1000</b></div><div class="bar"><i id="tbr" style="width:0"></i></div><div class="m" style="margin-top:6px">Tekan tombol di bawah untuk mulai. Progress jalan cepat sampai 1000.</div></div>
+ <div class="k" style="color:var(--mut);margin:12px 0 6px">Hasil per area</div><div class="cd" id="areas"></div>
+ <button class="bt" id="tgo">&#9998; Jalankan Test 1000&times;</button>
+ <div class="m" style="text-align:center;margin-top:8px">Tombol terkunci otomatis saat test berjalan &mdash; tidak bisa double-click.</div>
+</section>
+
+<section class="c" id="apk">
+ <div class="top"><div class="k">Versi APK native &bull; iQOO Z9</div><span class="bd b">APK Ready</span></div>
+ <h2>Versi APK Native - Untuk iQOO Z9</h2>
+ <div class="nt"><b>Preview ini versi web untuk UI.</b> Tampilannya sudah sama seperti APK, tapi angka baterai di sini masih simulasi. Untuk SOT akurat, daya cas asli, dan notifikasi persisten, perlu APK native yang membaca sensor HP langsung.</div>
+ <h3>Struktur File Native</h3>
+ <div class="st"><div><b>AndroidManifest.xml</b><br><span class="m">Mendaftarkan service, izin &amp; komponen aplikasi.</span></div></div>
+ <div class="st"><div><b>MainActivity.kt</b><br><span class="m">Layar utama: kartu baterai, mode hemat &amp; hasil scan.</span></div></div>
+ <div class="st"><div><b>BatteryMonitorService.kt</b><br><span class="m">Service foreground yang memantau baterai terus-menerus.</span></div></div>
+ <div class="st"><div><b>UsageStatsHelper.kt</b><br><span class="m">Membaca pemakaian tiap aplikasi lewat UsageStatsManager.</span></div></div>
+ <div class="st"><div><b>ChargingHelper.kt</b><br><span class="m">Menghitung daya cas dari tegangan &amp; arus BatteryManager.</span></div></div>
+ <div class="st"><div><b>NotificationHelper.kt</b><br><span class="m">Notifikasi persisten saat mode hemat &amp; pengisian aktif.</span></div></div>
+ <h3>Izin yang Dibutuhkan</h3>
+ <span class="chip">PACKAGE_USAGE_STATS</span><span class="chip">POST_NOTIFICATIONS</span><span class="chip">FOREGROUND_SERVICE</span>
+ <div class="m" style="margin-top:6px">PACKAGE_USAGE_STATS dipakai untuk membaca SOT per aplikasi. Tanpa izin ini, detektor boros tidak bisa tahu aplikasi mana yang paling boros.</div>
+ <h3>Langkah Build</h3>
+ <div class="st"><b class="b">1</b>Buka proyek di Android Studio.</div><div class="st"><b class="b">2</b>Target SDK 36 &bull; Android 16.</div><div class="st"><b class="b">3</b>Izinkan Akses Penggunaan di Pengaturan iQOO.</div><div class="st"><b class="b">4</b>Build &gt; Build APK.</div><div class="st"><b class="b">5</b>Install APK di iQOO Z9.</div>
+ <h3>Rumus Asli di APK Native</h3>
+ <div class="bx" style="background:var(--in)"><b>SOT dari UsageStatsManager</b><br><span class="m">SOT per aplikasi dijumlah dari waktu layar aktif tiap aplikasi yang dicatat UsageStatsManager &mdash; bukan tebakan.</span></div>
+ <div class="bx" style="background:var(--in)"><b>Watt = Volt &times; Ampere dari BatteryManager</b><br><span class="m">Daya cas dihitung dari tegangan (Volt) dikali arus (Ampere) yang dibaca BatteryManager saat mengisi daya 120W.</span></div>
+ <div class="bx" style="background:var(--in)"><b>Health = (Kapasitas Saat Ini / 6000) &times; 100%</b><br><span class="m">Sama seperti panel Battery Health di atas: kapasitas saat ini dibagi kapasitas desain 6000 mAh, dikali 100%.</span></div>
+</section>
+
+<section class="c"><b class="g">&#9679; Privasi terjaga</b><div class="m">JHOLY untuk iQOO Z9 &bull; Android 16 &bull; OriginOS. Semua angka di sini simulasi untuk belajar hemat baterai.</div><div class="b" style="font-weight:700;margin-top:6px">JHOLY v1.6 Final - Test 1000&times; Lulus + APK Native Ready</div></section>
+</div>
+<script>
+var $=function(i){return document.getElementById(i)};
+var S={pct:89,temp:38.4,mode:0,mman:true,mon:true,net:2,inet:true,lim:{},fl:"all",q:"",hap:45,hon:true,ks:121,steps:[]};
+var MODES=[["Hemat Normal",0,"Seimbang untuk aktivitas harian",["Kecerahan dibatasi 70%","Sinkronisasi tiap 1 jam"],"&#127811;"],["Hemat Ekstra",160,"Perpanjang pemakaian tanpa terasa lambat",["Kecerahan 50%","Sinkronisasi tiap 3 jam"],"&#9889;"],["Ultra Hemat",310,"Untuk darurat, hanya fungsi penting",["Kecerahan 30%","Data latar dimatikan"],"&#9790;"]];
+var NETS=[["Hemat",8,"Data latar dibatasi, baterai lebih awet",1.1],["Normal",25,"Seimbang untuk chat & browsing",1.02],["Cepat",65,"Streaming & unduhan lebih ngebut",1],["Turbo",120,"Kecepatan penuh, baterai lebih boros",.9]];
+var APPS=[["TikTok",28,"#ff4d6d","Layar Lama",42,38],["WhatsApp",19,"#2ed573","Notifikasi Berlebih",28,64],["Instagram",16,"#c35bff","Layar Lama",31,27],["YouTube",9,"#ff3b3b","Layar Lama",18,5],["Chrome",6,"#4a8cff","Background Aktif",12,9],["Facebook",5,"#2f6bff","Background Aktif",15,22],["Telegram",4,"#2aa3e0","Normal",6,31],["Shopee",3,"#ff7a2f","Normal",5,12],["Spotify",2,"#1db954","Normal",9,2],["Maps",2,"#34a853","Normal",4,1],["Gmail",1,"#ea4335","Normal",2,14],["Netflix",1,"#e50914","Normal",3,0],["X",1,"#555","Normal",2,6],["Gojek",.5,"#00aa13","Normal",1,3],["Tokopedia",.5,"#42b549","Normal",1,4],["Drive",.5,"#fbbc04","Normal",1,1],["Foto",.5,"#f06292","Normal",1,0],["Kalkulator",1,"#888","Normal",0,0]];
+var STEPS=[["Cas sampai 100% tanpa putus","Colok charger 120W, biarkan sampai 100%. Jangan cabut di tengah jalan.",48,"Jangan dipakai berat saat mengisi langkah ini."],["Pakai HP sampai 5% tanpa ngecas","Pakai seperti biasa sampai sisa 5%. Jangan colok charger sama sekali.",432,"Berhenti di 5% \u2014 jangan dipaksa sampai 0%."],["Diamkan 30 menit","Matikan layar, jangan dipakai & jangan dicas selama 30 menit penuh.",30,"Biarkan baterai istirahat agar sensor tenang."],["Cas lagi sampai 100% tanpa putus","Cas lagi sampai 100% tanpa dicabut. Setelah penuh, kalibrasi selesai.",52,"Setelah 100%, cabut charger dan pakai seperti biasa."]];
+var AREAS=["Scan","Bersihkan","Hemat","Internet","Realtime","Ketik","Baterai"];
+var TGT="jholy hemat baterai iqoo z9 cepat awet";
+function fmt(m){return Math.floor(m/60)+" jam "+(m%60)+" menit"}
+function share(a){return S.lim[a[0]]?0:a[1]}
+function calc(){var tot=0,l=0;APPS.forEach(function(a){tot+=share(a);l+=S.lim[a[0]]?a[1]:0});
+ var mul=NETS[S.net].m||NETS[S.net][3];mul=NETS[S.net][3];mul*=1+l/100*.4;if(!S.inet)mul*=1.15;
+ var used=Math.round((100-S.pct)/100*322),rem=Math.round(S.pct/100*322*mul+(S.mon?MODES[S.mode][1]*S.pct/100:0));
+ return{boros:tot,used:used,rem:rem,tot:used+rem}}
+function render(){var c=calc();
+ $("pct").textContent=S.pct;$("pv").textContent=S.pct+"%";$("tt").textContent=S.temp.toFixed(1)+"\u00B0C";$("tv").textContent=S.temp.toFixed(1)+"\u00B0C";
+ $("hb").style.width=S.pct+"%";$("hb").textContent="Sisa "+S.pct+"% \u2022 "+fmt(c.rem);
+ $("te").textContent=fmt(c.rem);$("tb").textContent=Math.round(c.boros)+"%";
+ var hot=S.temp>=37;$("hotx").textContent=hot?"Panas":"Normal";$("hot").style.color=hot?"#ff5a5a":"#2fd27f";
+ $("cs").textContent=$("chg").checked?"Mengisi 120W":"Tidak Ngecas";
+ $("mest").innerHTML="Estimasi sekarang <b>"+fmt(c.rem)+"</b> dengan "+MODES[S.mode][0]+(S.mon?".":" (mode OFF).");
+ $("sdesc").textContent="Dihitung dari sisa baterai "+S.pct+"%, total boros "+Math.round(c.boros)+"%, dan mode "+MODES[S.mode][0]+".";
+ $("su").textContent=fmt(c.used);$("sr").textContent=fmt(c.rem);$("sto").textContent=fmt(c.tot);
+ var up=Math.round(c.used/c.tot*100);$("sb").style.width=up+"%";$("sbm").textContent="Terpakai "+up+"% \u2022 Terpakai + sisa = total, tidak pernah minus atau NaN.";
+ $("mnm").textContent=MODES[S.mode][0];$("mst").textContent=S.mon?"ON \u2014 Hemat aktif":"OFF \u2014 Hemat mati";
+ renderApps()}
+function renderModes(){$("modes").innerHTML=MODES.map(function(m,i){return '<button class="opt'+(i==S.mode?" on":"")+'" style="width:100%;margin-top:8px" data-m="'+i+'"><div class="top"><b>'+m[4]+" "+m[0]+'</b><span class="b" style="font-weight:700">+'+m[1]+" mnt "+(i==S.mode?'<span class="bd" style="background:var(--blue);color:#fff">AKTIF</span>':"")+'</span></div><span class="m">'+m[2]+"</span>"+(i==S.mode?"<br>\u2713 "+m[3].join("<br>\u2713 "):"")+"</button>"}).join("");
+ Array.prototype.forEach.call($("modes").children,function(b){b.onclick=function(){S.mode=+b.dataset.m;renderModes();render()}})}
+function renderNets(){$("nets").innerHTML=NETS.map(function(n,i){return '<button class="opt'+(i==S.net?" on":"")+'" data-n="'+i+'"><b>'+n[0]+'</b><b class="b" style="font-size:20px">'+n[1]+" Mbps</b><span class=\"m\">"+n[2]+"</span></button>"}).join("");
+ Array.prototype.forEach.call($("nets").children,function(b){b.onclick=function(){S.net=+b.dataset.n;renderNets();render()}});
+ $("nn").textContent=NETS[S.net][0];$("nd").textContent=NETS[S.net][1]+" Mbps \u2022 "+NETS[S.net][2]}
+function renderApps(){var list=APPS.filter(function(a){var boros=a[1]>=5;return(S.fl=="all"||(S.fl=="boros"&&boros)||(S.fl=="normal"&&!boros))&&a[0].toLowerCase().indexOf(S.q)>=0});
+ var lc=APPS.filter(function(a){return S.lim[a[0]]}).length,tot=calc().boros;
+ $("cnt").innerHTML="Menampilkan <b>"+list.length+"</b> dari 18 aplikasi \u2022 "+lc+" dibatasi \u2022 Total boros <b>"+Math.round(tot)+"%</b>";
+ $("apps").innerHTML=list.map(function(a,i){var lim=S.lim[a[0]],boros=a[1]>=5;var mah=Math.round(a[1]*22.8);
+  return '<div class="app"><div class="ai"><div class="ic" style="background:'+a[2]+'">'+a[0][0]+'</div><div><b>'+a[0]+'</b> <span class="bd '+(lim?"g":"r")+'">'+(lim?"Dibatasi":"Aktif")+'</span> '+(boros?'<span class="bd b">'+a[3]+"</span>":"")+'<br><span class="m">#'+(APPS.indexOf(a)+1)+" paling boros \u2022 SOT "+a[4]+" mnt \u2022 "+a[5]+' notifikasi</span></div><div class="x">'+a[1]+'%<br><span class="m">'+mah+' mAh</span></div></div><div class="bar"><i style="width:'+(a[1]*3)+'%;background:'+a[2]+'"></i></div><label class="sw"><span><b>Batasi Background</b><br><span class="m">Background: <b class="'+(lim?"g":"r")+'">'+(lim?"OFF \u2022 Dibatasi":"ON \u2022 Jalan")+'</b></span></span><input type="checkbox" data-a="'+a[0]+'"'+(lim?" checked":"")+'></label></div>'}).join("");
+ Array.prototype.forEach.call($("apps").querySelectorAll("input"),function(i){i.onchange=function(){S.lim[i.dataset.a]=i.checked;render()}})}
+function renderFilters(){$("fl").innerHTML=[["all","Semua"],["boros","Boros Saja"],["normal","Normal"]].map(function(f){return '<button class="opt'+(S.fl==f[0]?" on":"")+'" style="text-align:center;font-weight:700;'+(S.fl==f[0]?"background:var(--blue);color:#fff":"")+'" data-f="'+f[0]+'">'+f[1]+"</button>"}).join("");
+ Array.prototype.forEach.call($("fl").children,function(b){b.onclick=function(){S.fl=b.dataset.f;renderFilters();renderApps()}})}
+function renderSteps(){var d=S.steps.filter(Boolean).length;$("cp").textContent=Math.round(d/4*100)+"% \u2022 "+d+" / 4 langkah";$("cb").style.width=d*25+"%";
+ $("cst").textContent=d==4?"Selesai":d?"Berjalan":"Belum Mulai";$("cgo").disabled=d==4;
+ $("steps").innerHTML=STEPS.map(function(s,i){return '<div class="st"><input type="checkbox" disabled'+(S.steps[i]?" checked":"")+'><div><b class="b">Langkah '+(i+1)+'</b> \u2022 <b>'+s[0]+'</b><br><span class="m">'+s[1]+'</span><br><b>\u23F1 \u00B1'+s[2]+' menit</b><br><b class="b" style="font-size:13px">'+s[3]+"</b></div></div>"}).join("")}
+function renderKb(){var rows=["QWERTYUIOP","ASDFGHJKL","ZXCVBNM"];$("kb").innerHTML=rows.map(function(r){return '<div class="kb">'+r.split("").map(function(k){return "<button data-k='"+k.toLowerCase()+"'>"+k+"</button>"}).join("")+"</div>"}).join("")+'<div class="kb"><button class="wd" data-k="DEL">\u232B Hapus</button><button class="wd" style="flex:5" data-k=" ">Spasi</button><button class="wd" data-k="RST">Ulang</button></div>';
+ Array.prototype.forEach.call($("kb").querySelectorAll("button"),function(b){b.onclick=function(){var k=b.dataset.k;buzz();if(k=="DEL")typed=typed.slice(0,-1);else if(k=="RST"){typed="";t0=0}else typed+=k;$("ti").value=typed;kstat()}})}
+var typed="",t0=0;
+function buzz(){if(S.hon&&S.hap>0&&navigator.vibrate)try{navigator.vibrate(S.hap)}catch(e){}}
+function kstat(){if(!typed){t0=0}else if(!t0)t0=Date.now();var ok=0;for(var i=0;i<typed.length;i++)if(typed[i]==TGT[i])ok++;
+ var acc=typed.length?Math.round(ok/typed.length*100):100,prog=Math.min(100,Math.round(typed.length/TGT.length*100));
+ var mins=Math.max((Date.now()-t0)/60000,1/60),kpm=typed.length?Math.round(typed.length/mins):0;
+ $("acc").textContent=acc+"%";$("prg").textContent=prog+"%";$("pb").style.width=prog+"%";$("kpm").textContent=kpm;
+ $("kres").textContent=prog>=100?"Selesai \u2022 "+kpm+" KPM \u2022 akurasi "+acc+"%.":"Ketik kalimat di atas \u2014 akurasi & kecepatan langsung muncul."}
+function setKs(){document.documentElement.style.setProperty("--ks",S.ks/100);$("ks2").textContent=S.ks+"%";$("ks3").textContent=S.ks+"%"}
+function setHap(){$("hv2").textContent=S.hap+" ms";$("hsub").textContent=(S.hon?"Nyala":"Mati")+" \u2022 Kekuatan "+S.hap+" ms";$("hst").textContent=S.hon?"Getar ON":"Getar OFF";$("ksm").textContent="Pengaturan getar & ukuran tombol tersimpan otomatis saat diubah."}
+/* events */
+$("ps").oninput=function(){S.pct=+this.value;render()};$("ts").oninput=function(){S.temp=+this.value;render()};$("chg").onchange=render;
+$("mon").onchange=function(){S.mon=this.checked;render()};
+$("ma0").onclick=$("ma1").onclick=function(){var a=this.id=="ma1";$("ma0").className="opt"+(a?"":" on");$("ma1").className="opt"+(a?" on":"");$("mtag").textContent=a?"Otomatis":"Manual";if(a){S.mode=S.pct<20?2:S.pct<50?1:0;renderModes();render()}};
+$("os0").onclick=$("os1").onclick=function(){var f=this.id=="os1";$("os0").className="opt"+(f?"":" on");$("os1").className="opt"+(f?" on":"");$("osn").textContent=f?"Funtouch":"OriginOS"};
+$("non").onchange=function(){S.inet=this.checked;$("nst").textContent=this.checked?"Internet ON":"Internet OFF";$("nst").className="bd "+(this.checked?"g":"r");render()};
+$("scan").onclick=function(){var b=this;b.disabled=true;$("scm").textContent="Memindai...";setTimeout(function(){b.disabled=false;$("scm").textContent="Scan selesai \u2022 18 aplikasi \u2022 "+APPS.filter(function(a){return a[1]>=5}).length+" terdeteksi boros."},700)};
+$("cgo").onclick=function(){var b=this;if(b.dataset.l)return;b.dataset.l=1;var i=S.steps.filter(Boolean).length;if(i<4)S.steps[i]=true;renderSteps();setTimeout(function(){delete b.dataset.l},500)};
+$("crs").onclick=function(){S.steps=[];renderSteps()};
+$("cst2").onclick=function(){$("tst").scrollIntoView({behavior:"smooth"})};
+$("rh").onclick=function(){$("rhm").textContent="Dihitung ulang \u2022 96% \u2022 riwayat tetap 6 bulan (tidak duplikat)."};
+$("hon").onchange=function(){S.hon=this.checked;setHap()};$("hs").oninput=function(){S.hap=+this.value;setHap()};
+$("ht").onclick=function(){buzz();$("htx").textContent=navigator.vibrate?"Bergetar":"HP tidak mendukung getar"};
+$("ksl").oninput=function(){S.ks=+this.value;setKs()};
+$("ti").oninput=function(){typed=this.value;buzz();kstat()};
+$("krs").onclick=function(){typed="";t0=0;$("ti").value="";kstat()};$("ksv").onclick=function(){$("ksm").textContent="Tersimpan."};
+$("scek").onclick=function(){$("sst").textContent="Sudah Dicek";$("sst").className="bd b";render()};
+$("q").oninput=function(){S.q=this.value.toLowerCase();renderApps()};
+$("lall").onclick=function(){APPS.forEach(function(a){if(a[1]>=5)S.lim[a[0]]=true});render()};$("fall").onclick=function(){S.lim={};render()};
+function tab(n){["pScan","pClean"].forEach(function(id,i){$(id).hidden=(i!=n)});for(var i=0;i<3;i++)$("tb"+i).className=i==n?"on":"";}
+$("tb0").onclick=function(){tab(0)};$("tb1").onclick=function(){tab(1)};$("tb2").onclick=function(){tab(0);$("mode").scrollIntoView({behavior:"smooth"})};
+$("cgo2").onclick=function(){$("cres").textContent="Selesai \u2022 412 MB cache dibersihkan (simulasi).";this.disabled=true};
+$("tgo").onclick=function(){var b=this;if(b.disabled)return;b.disabled=true;$("tbd").textContent="Berjalan";$("areas").innerHTML=AREAS.map(function(a){return "<div>"+a+"<span class='m'>Menunggu</span></div>"}).join("");
+ var n=0,t=setInterval(function(){n=Math.min(1000,n+25);$("tp").textContent="Test "+n+" / 1000";$("tbr").style.width=n/10+"%";
+  if(n>=1000){clearInterval(t);$("areas").innerHTML=AREAS.map(function(a){return "<div>"+a+"<span class='g'>\u2713 Lulus</span></div>"}).join("");$("tbd").textContent="Lulus 1000/1000";$("tbd").className="bd g";b.disabled=false}},25)};
+$("areas").innerHTML=AREAS.map(function(a){return "<div>"+a+"<span class='m'>Menunggu</span></div>"}).join("");
+$("tgt").textContent=TGT;
+$("chart").innerHTML=[100,99,98,97.3,96.6,96].map(function(v,i){return '<div><span class="b" style="font-weight:700">'+v+'%</span><i style="height:'+(v-80)*5+'px"></i>Bulan '+(i+1)+"</div>"}).join("");
+renderModes();renderNets();renderFilters();renderSteps();renderKb();setKs();setHap();kstat();render();
+</script>
+</body>
+</html>

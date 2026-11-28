@@ -1,0 +1,702 @@
+package com.jholy.app
+
+import android.Manifest
+import android.app.Activity
+import android.app.ActivityManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.Uri
+import android.os.*
+import android.provider.Settings
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.SoundEffectConstants
+import android.view.View
+import android.widget.*
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
+
+class MainActivity : Activity() {
+    private lateinit var u: Ui
+    private lateinit var scroll: ScrollView
+    private lateinit var content: LinearLayout
+    private val h = Handler(Looper.getMainLooper())
+    private var ticks = 0
+    private var apps: List<AppUse> = emptyList()
+    private var sotMs = 0L
+    private var info: BatteryInfo? = null
+    private var filter = 0
+    private var query = ""
+    private var typed = ""
+    private var t0 = 0L
+    private var guard = false
+    private var testRunning = false
+    private var shownStep = -1
+    private val TGT = "jholy hemat baterai iqoo z9 cepat awet"
+
+    private lateinit var modeCard: LinearLayout
+    private lateinit var modeTag: TextView; private lateinit var modeSub: TextView; private lateinit var modeStatus: TextView
+    private lateinit var modesBox: LinearLayout; private lateinit var modeEst: TextView; private lateinit var modeMsg: TextView
+    private lateinit var btnWrite: Button
+    private lateinit var tvPct: TextView; private lateinit var tvHot: TextView; private lateinit var tvBoros: TextView
+    private lateinit var hBar: ProgressBar; private lateinit var hBarTx: TextView
+    private lateinit var tTemp: TextView; private lateinit var tHealth: TextView; private lateinit var tEst: TextView
+    private lateinit var tvChargeState: TextView; private lateinit var tvChargeSub: TextView; private lateinit var scanMsg: TextView
+    private lateinit var calTag: TextView; private lateinit var calProg: TextView; private lateinit var calBar: ProgressBar
+    private lateinit var calBox: LinearLayout; private lateinit var calBtn: Button; private lateinit var calInfo: TextView
+    private lateinit var hvBig: TextView; private lateinit var hvCalc: TextView; private lateinit var hvDes: TextView
+    private lateinit var hvCur: TextView; private lateinit var hvBar: ProgressBar; private lateinit var hvLost: TextView
+    private lateinit var tvCycle: TextView; private lateinit var tvAvgT: TextView; private lateinit var tvVolt: TextView
+    private lateinit var tvDeg: TextView; private lateinit var tvPred: TextView; private lateinit var chart: LinearLayout; private lateinit var hvMsg: TextView
+    private lateinit var netTag: TextView; private lateinit var netInfo: TextView; private lateinit var netBox: LinearLayout
+    private lateinit var hapSub: TextView; private lateinit var hapVal: TextView; private lateinit var ksVal: TextView
+    private lateinit var tgtTv: TextView; private lateinit var ti: EditText
+    private lateinit var kKpm: TextView; private lateinit var kAcc: TextView; private lateinit var kPrg: TextView; private lateinit var kBar: ProgressBar
+    private lateinit var kRes: TextView; private lateinit var kbBox: LinearLayout; private lateinit var kbTitle: TextView
+    private lateinit var sTag: TextView; private lateinit var sDesc: TextView; private lateinit var sUsed: TextView
+    private lateinit var sRem: TextView; private lateinit var sTot: TextView; private lateinit var sBar: ProgressBar; private lateinit var sMsg: TextView
+    private lateinit var scanPanel: LinearLayout; private lateinit var cleanPanel: LinearLayout
+    private lateinit var tabBtns: List<Button>
+    private lateinit var filterBtns: List<Button>
+    private lateinit var appsBox: LinearLayout; private lateinit var cntTv: TextView; private lateinit var tmah: TextView
+    private lateinit var reviewBox: LinearLayout
+    private lateinit var permBtn: Button; private lateinit var cleanRes: TextView
+    private lateinit var tBadge: TextView; private lateinit var tProg: TextView; private lateinit var tBar: ProgressBar
+    private lateinit var areasBox: LinearLayout; private lateinit var tGo: Button
+
+    private val battReceiver = object : BroadcastReceiver() { override fun onReceive(c: Context?, i: Intent?) { refresh() } }
+    private val loop = object : Runnable {
+        override fun run() {
+            refresh()
+            if (ticks % 10 == 0) { loadUsage(); renderApps() }
+            ticks++
+            h.postDelayed(this, 3000)
+        }
+    }
+
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        u = Ui(this)
+        scroll = ScrollView(this).apply { setBackgroundColor(u.bg) }
+        content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(u.dp(14), u.dp(14), u.dp(14), u.dp(40)) }
+        scroll.addView(content); setContentView(scroll)
+        ViewCompat.setOnApplyWindowInsetsListener(scroll) { v, ins ->
+            val bars = ins.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom); WindowInsetsCompat.CONSUMED
+        }
+        content.addView(u.tv("JHOLY", 26f, Color_WHITE, true))
+        content.addView(u.tv("Pembersih & Detektor Boros", 12f, u.grey))
+        buildDevice(); buildMode(); buildHero(); buildCalibration(); buildHealth(); buildNet(); buildTyping(); buildSot()
+        buildTabs(); buildTest(); buildApk()
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        ticks = 0; shownStep = -1
+        val f = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(battReceiver, f, Context.RECEIVER_NOT_EXPORTED) else registerReceiver(battReceiver, f)
+        loadUsage(); renderApps(); renderModes(); renderNets(); renderHistory(); permBtn.visibility = if (UsageStatsHelper.hasPermission(this)) View.GONE else View.VISIBLE
+        btnWrite.visibility = if (ModeManager.canWrite(this)) View.GONE else View.VISIBLE
+        h.post(loop)
+    }
+
+    override fun onPause() {
+        super.onPause(); h.removeCallbacks(loop)
+        try { unregisterReceiver(battReceiver) } catch (_: Exception) {}
+    }
+
+    private val Color_WHITE = android.graphics.Color.WHITE
+    private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
+    private fun open(i: Intent) { try { startActivity(i) } catch (e: Exception) { toast("Tidak bisa membuka pengaturan") } }
+    private fun ensure(parent: LinearLayout, label: String, title: String, desc: String): Pair<LinearLayout, TextView> {
+        val c = u.box(parent)
+        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        top.addView(u.tv(label, 11f, u.blue, true), LinearLayout.LayoutParams(0, -2, 1f))
+        val tag = u.pill(""); top.addView(tag); c.addView(top)
+        c.addView(u.tv(title, 22f, Color_WHITE, true)); c.addView(u.tv(desc, 12f, u.grey))
+        return Pair(c, tag)
+    }
+
+    // ---------- 1. Perangkat ----------
+    private fun buildDevice() {
+        val (c, tag) = ensure(content, "PERANGKAT TERHUBUNG", (Build.MANUFACTURER.replaceFirstChar { it.uppercase() }) + " " + Build.MODEL,
+            "Android " + Build.VERSION.RELEASE + " \u2022 Baterai " + ChargingHelper.DESIGN_MAH + " mAh")
+        tag.text = "Siap Dipindai"; tag.setTextColor(u.green)
+        val soc = if (Build.VERSION.SDK_INT >= 31 && Build.SOC_MODEL.isNotEmpty() && Build.SOC_MODEL != "unknown") Build.SOC_MODEL else Build.HARDWARE
+        c.addView(u.tv(soc, 14f, u.blue, true))
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        c.addView(box)
+        fun draw() {
+            box.removeAllViews()
+            val os = P.int(this, "os", 0)
+            val a = u.opt("OriginOS", "", os == 0) { P.putInt(this, "os", 0); draw() }
+            val b = u.opt("Funtouch", "", os == 1) { P.putInt(this, "os", 1); draw() }
+            val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            a.layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = u.dp(4) }
+            b.layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = u.dp(4) }
+            r.addView(a); r.addView(b); box.addView(r)
+        }
+        draw()
+        c.addView(u.tv("Mengganti tampilan tidak menghapus hasil scan.", 12f, u.grey))
+    }
+
+    // ---------- 2. Mode Hemat ----------
+    private fun buildMode() {
+        val (c, tag) = ensure(content, "MODE HEMAT \u2022 KARTU UTAMA", "Mode Hemat", "OFF / Manual / Otomatis \u2014 pindah mode tidak mereset hasil scan.")
+        modeCard = c; modeTag = tag
+        val on = P.bool(this, "modeOn", false)
+        val sw = u.sw(Cfg.modeNames[P.int(this, "mode", 0)], "Kamu yang memilih mode.", on) { v ->
+            P.putBool(this, "modeOn", v); modeMsg.text = ModeManager.apply(this, v, P.int(this, "mode", 0)); renderModes(); refresh()
+        }
+        modeSub = sw.second; c.addView(sw.first)
+        modeStatus = u.tv("", 14f, Color_WHITE, true).apply { gravity = android.view.Gravity.CENTER }; c.addView(modeStatus)
+        val a = u.btn("Manual", false) { P.putBool(this, "auto", false); renderModes(); refresh() }
+        val b = u.btn("Otomatis", false) { P.putBool(this, "auto", true); renderModes(); refresh() }
+        u.pair(c, a, b)
+        modesBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }; c.addView(modesBox)
+        modeEst = u.tv("", 14f); c.addView(modeEst)
+        modeMsg = u.tv("", 12f, u.orange); c.addView(modeMsg)
+        btnWrite = u.btn("Izinkan Ubah Kecerahan (diperlukan)") {
+            open(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + packageName)))
+        }; c.addView(btnWrite)
+        c.addView(u.btn("Buka Penghemat Baterai Sistem", false) { open(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)) })
+        c.addView(u.tv("Mode Otomatis: Ultra \u2264 20%, Ekstra \u2264 50%, selebihnya Normal. Aplikasi mengatur kecerahan; Penghemat Baterai sistem dinyalakan manual (Android tidak mengizinkan aplikasi biasa menyalakannya).", 11f, u.grey))
+    }
+
+    private fun renderModes() {
+        val on = P.bool(this, "modeOn", false); val auto = P.bool(this, "auto", false); val cur = P.int(this, "mode", 0)
+        modeTag.text = if (auto) "Otomatis" else "Manual"
+        modeSub.text = Cfg.modeNames[cur]
+        modeStatus.text = if (on) "ON \u2014 Hemat aktif" else "OFF \u2014 Hemat mati"
+        modesBox.removeAllViews()
+        for (i in 0..2) {
+            val o = u.opt(Cfg.modeNames[i] + "   +" + Cfg.modeBonus[i] + " mnt" + (if (i == cur) "   \u2022 AKTIF" else ""),
+                Cfg.modeDesc[i] + (if (i == cur) "\n\u2713 " + Cfg.modeDetail[i] else ""), i == cur) {
+                if (auto) toast("Mode otomatis memilih sendiri") else {
+                    P.putInt(this, "mode", i)
+                    if (P.bool(this, "modeOn", false)) modeMsg.text = ModeManager.apply(this, true, i)
+                    renderModes(); refresh()
+                }
+            }
+            modesBox.addView(o)
+        }
+    }
+
+    // ---------- 3. Kartu baterai ----------
+    private fun buildHero() {
+        val c = u.box(content, android.graphics.Color.parseColor("#1F5FD6"), 16, 26, 12, android.graphics.Color.parseColor("#2F7BFF"))
+        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        top.addView(u.tv("BATERAI SAAT INI", 11f, Color_WHITE, true), LinearLayout.LayoutParams(0, -2, 1f))
+        tvHot = u.pill("Normal"); top.addView(tvHot); c.addView(top)
+        tvPct = u.tv("-", 56f, Color_WHITE, true); c.addView(tvPct)
+        tvBoros = u.tv("", 13f, Color_WHITE); c.addView(tvBoros)
+        hBar = u.bar(Color_WHITE); c.addView(hBar)
+        hBarTx = u.tv("", 13f, Color_WHITE, true); c.addView(hBarTx)
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        fun tile(l: String): TextView {
+            val b = u.box(null, u.card, 10, 16, 10); b.addView(u.tv(l, 11f, u.grey))
+            val v = u.tv("-", 15f, Color_WHITE, true); b.addView(v)
+            b.layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { topMargin = u.dp(10); leftMargin = u.dp(3); rightMargin = u.dp(3) }
+            row.addView(b); return v
+        }
+        tTemp = tile("Suhu"); tHealth = tile("Kesehatan"); tEst = tile("Estimasi"); c.addView(row)
+        val cb = u.box(c, u.card, 12, 16, 10)
+        cb.addView(u.tv("120W FlashCharge", 16f, Color_WHITE, true))
+        cb.addView(u.tv("Siap mengisi daya super cepat", 12f, u.grey))
+        tvChargeState = u.tv("", 14f, u.green, true); cb.addView(tvChargeState)
+        tvChargeSub = u.tv("", 12f, u.grey); cb.addView(tvChargeSub)
+        c.addView(u.btn("Scan Sekarang \u2022 Realtime") {
+            scanMsg.text = "Memindai..."; loadUsage(); renderApps()
+            val n = apps.count { share(it) >= 10f }
+            scanMsg.text = if (!UsageStatsHelper.hasPermission(this)) "Izin Akses Penggunaan belum aktif" else "Scan selesai \u2022 " + apps.size + " aplikasi \u2022 " + n + " terdeteksi boros"
+        }.apply { background = u.rr(android.graphics.Color.parseColor("#10131A"), 14) })
+        scanMsg = u.tv("Scan langsung \u2014 tanpa delay. Tidak mengubah aplikasi asli di HP kamu.", 12f, Color_WHITE); c.addView(scanMsg)
+    }
+
+    // ---------- 4. Kalibrasi baterai ----------
+    private val calSteps = arrayOf(
+        arrayOf("Cas sampai 100% tanpa putus", "Colok charger 120W, biarkan sampai 100%. Jangan cabut di tengah jalan.", "\u00B148 menit", "Jangan dipakai berat saat mengisi langkah ini."),
+        arrayOf("Pakai HP sampai 5% tanpa ngecas", "Pakai seperti biasa sampai sisa 5%. Jangan colok charger sama sekali.", "\u00B1432 menit", "Berhenti di 5% \u2014 jangan dipaksa sampai 0%."),
+        arrayOf("Diamkan 30 menit", "Matikan layar, jangan dipakai & jangan dicas selama 30 menit penuh.", "\u00B130 menit", "Biarkan baterai istirahat agar sensor tenang."),
+        arrayOf("Cas lagi sampai 100% tanpa putus", "Cas lagi sampai 100% tanpa dicabut. Setelah penuh, kalibrasi selesai.", "\u00B152 menit", "Setelah 100%, cabut charger dan pakai seperti biasa."))
+
+    private fun buildCalibration() {
+        val (c, tag) = ensure(content, "KALIBRASI BATERAI \u2022 AMAN", "Kalibrasi Baterai", "Bikin persentase baterai akurat lagi \u2014 tanpa reset scan & tanpa mengubah mode hemat.")
+        calTag = tag
+        val w = u.box(c, android.graphics.Color.parseColor("#2A2110"), 12, 16, 10, android.graphics.Color.parseColor("#5A4318"))
+        w.addView(u.tv("\u26A0 Peringatan penting", 14f, u.orange, true))
+        w.addView(u.tv("\u2022 Jangan kalibrasi lebih dari 1\u00D7 sebulan.\n\u2022 Jangan biarkan baterai 0% terlalu lama \u2014 berhenti di 5%.", 13f, u.orange))
+        val t = u.box(c, u.inC, 12, 16, 10); t.addView(u.tv("Total waktu \u00B19 jam 22 menit. Siapkan waktu luang \u2014 kalibrasi paling nyaman dilakukan saat kamu tidak butuh HP buru-buru.", 13f, u.grey))
+        calProg = u.tv("", 14f, Color_WHITE, true); c.addView(calProg)
+        calBar = u.bar(); c.addView(calBar)
+        calBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }; c.addView(calBox)
+        calBtn = u.btn("Mulai Kalibrasi") {
+            val s = P.int(this, "calStep", 0)
+            val last = P.long(this, "calDone", 0)
+            if (s == 0 || s == 5) {
+                if (last > 0 && System.currentTimeMillis() - last < 30L * 86400000L) toast("Kalibrasi terakhir kurang dari 30 hari lalu. Disarankan 1\u00D7 sebulan.")
+                P.putInt(this, "calStep", 1); P.putLong(this, "calStart", System.currentTimeMillis())
+                info?.let { Calib.update(this, it.percent, it.charging) }
+                shownStep = -1; refresh()
+            } else toast("Langkah " + s + " masih berjalan \u2014 tombol terkunci sampai langkah selesai.")
+        }
+        c.addView(calBtn)
+        val reset = u.btn("Reset Kalibrasi", false) { P.putInt(this, "calStep", 0); shownStep = -1; refresh() }
+        val stab = u.btn("Uji Stabilitas 1000\u00D7", false) { startTest() }
+        u.pair(c, reset, stab)
+        calInfo = u.tv("Langkah maju otomatis saat kondisi baterai terpenuhi. Tombol terkunci selama langkah aktif dan tidak bisa double-click. Reset hanya mereset kalibrasi.", 12f, u.grey); c.addView(calInfo)
+    }
+
+    private fun renderCal() {
+        val s = P.int(this, "calStep", 0)
+        shownStep = s
+        val done = if (s >= 5) 4 else if (s <= 0) 0 else s - 1
+        calProg.text = "Progres kalibrasi: " + (done * 25) + "% \u2022 " + done + " / 4 langkah"
+        calBar.progress = done * 25
+        calTag.text = if (s >= 5) "Selesai" else if (s == 0) "Belum Mulai" else "Langkah " + s
+        calBtn.text = if (s in 1..4) "Berjalan \u2014 langkah " + s else if (s == 5) "Kalibrasi Ulang" else "Mulai Kalibrasi"
+        calBtn.isEnabled = !(s in 1..4)
+        calBox.removeAllViews()
+        for (i in 0..3) {
+            val b = u.box(calBox, u.inC, 12, 16, 8, if (s == i + 1) u.blue else u.line)
+            val ok = s > i + 1 || s == 5
+            b.addView(u.tv((if (ok) "\u2611 " else "\u2610 ") + "Langkah " + (i + 1) + " \u2022 " + calSteps[i][0], 14f, Color_WHITE, true))
+            b.addView(u.tv(calSteps[i][1], 12f, u.grey))
+            b.addView(u.tv("\u23F1 " + calSteps[i][2], 12f, Color_WHITE, true))
+            b.addView(u.tv(calSteps[i][3], 12f, u.blue, true))
+        }
+    }
+
+    // ---------- 5. Battery Health ----------
+    private fun buildHealth() {
+        val (c, tag) = ensure(content, "BATTERY HEALTH \u2022 AKURAT", "Battery Health", "Dihitung dari kapasitas, bukan tebakan.")
+        tag.text = "Sehat"; tag.setTextColor(u.green)
+        val hero = u.box(c, android.graphics.Color.parseColor("#1F5FD6"), 16, 20, 10, android.graphics.Color.parseColor("#2F7BFF"))
+        hero.addView(u.tv("KESEHATAN BATERAI", 11f, Color_WHITE, true))
+        hvBig = u.tv("-", 54f, Color_WHITE, true); hero.addView(hvBig)
+        hero.addView(u.tv("Estimasi dari sensor kapasitas baterai.", 13f, Color_WHITE))
+        val calc = u.box(c, u.inC, 14, 16, 10)
+        calc.addView(u.tv("PERHITUNGAN TRANSPARAN", 11f, u.grey, true))
+        hvCalc = u.tv("-", 18f, Color_WHITE, true); calc.addView(hvCalc)
+        hvDes = u.tv("Kapasitas Desain: " + ChargingHelper.DESIGN_MAH + " mAh", 13f, Color_WHITE); calc.addView(hvDes)
+        hvCur = u.tv("", 13f, Color_WHITE); calc.addView(hvCur)
+        hvBar = u.bar(); calc.addView(hvBar)
+        hvLost = u.tv("", 12f, u.grey); calc.addView(hvLost)
+        fun stat(l: String, sub: String): TextView {
+            val b = u.box(c, u.inC, 12, 16, 8); b.addView(u.tv(l, 12f, u.grey))
+            val v = u.tv("-", 22f, Color_WHITE, true); b.addView(v); b.addView(u.tv(sub, 11f, u.grey)); return v
+        }
+        tvCycle = stat("Cycle Count", "1 siklus = 0% \u2192 100%")
+        tvAvgT = stat("Suhu Rata-rata", "Panas mempercepat degradasi")
+        tvVolt = stat("Tegangan", "Saat pengecekan terakhir")
+        tvDeg = stat("Degradasi / Bulan", "Dari riwayat bulanan yang dicatat")
+        val p = u.box(c, u.card, 14, 16, 10)
+        p.addView(u.tv("Estimasi Sisa Umur & Prediksi 80%", 15f, Color_WHITE, true))
+        tvPred = u.tv("", 13f, Color_WHITE); p.addView(tvPred)
+        p.addView(u.tv("Prediksi ini perkiraan dari laju degradasi, bukan janji. Jaga suhu & hindari 0% agar lajunya melambat.", 12f, u.grey))
+        c.addView(u.tv("Health Bulan Terakhir", 15f, Color_WHITE, true).apply { setPadding(0, u.dp(12), 0, 0) })
+        chart = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.BOTTOM }
+        c.addView(chart, LinearLayout.LayoutParams(-1, u.dp(140)))
+        c.addView(u.btn("\u21BB Cek Ulang Health") {
+            val i = ChargingHelper.read(this); if (i != null) History.record(this, i.healthPct)
+            renderHistory(); refresh(); hvMsg.text = "Dihitung ulang dari data yang sama \u2014 riwayat bulan ini diperbarui, tidak diduplikasi."
+        })
+        hvMsg = u.tv("Riwayat dicatat otomatis tiap bulan selama aplikasi dipakai.", 12f, u.grey); c.addView(hvMsg)
+        c.addView(u.tv("Kenapa akurat? Health dihitung dari BATTERY_PROPERTY_CHARGE_COUNTER dan cycle count asli Android: kapasitas saat ini dibagi kapasitas desain \u00D7 100%.", 12f, u.grey))
+    }
+
+    private fun renderHistory() {
+        val hist = History.last6(this)
+        chart.removeAllViews()
+        hist.forEachIndexed { i, v ->
+            val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL }
+            col.addView(u.tv("" + v + "%", 11f, u.blue, true))
+            col.addView(View(this).apply { background = u.rr(u.blue, 8); layoutParams = LinearLayout.LayoutParams(u.dp(28), u.dp(((v - 80).coerceIn(2, 20)) * 5)).apply { topMargin = u.dp(4) } })
+            col.addView(u.tv("Bln " + (i + 1), 10f, u.grey))
+            chart.addView(col, LinearLayout.LayoutParams(0, -1, 1f))
+        }
+        val cur = info?.healthPct ?: -1
+        if (hist.size >= 2) {
+            val deg = (hist.first() - hist.last()).toFloat() / (hist.size - 1)
+            tvDeg.text = String.format(Locale.US, "%.1f%%", deg)
+            if (deg > 0.05f && cur > 80) {
+                val cal = Calendar.getInstance(); cal.add(Calendar.MONTH, ((cur - 80) / deg).toInt().coerceAtMost(240))
+                val ym = SimpleDateFormat("MMMM yyyy", Locale("id", "ID")).format(cal.time)
+                tvPred.text = "Diprediksi menyentuh 80% sekitar " + ym + " jika pola pakai tidak berubah."
+            } else tvPred.text = "Degradasi belum terdeteksi dari riwayat."
+        } else {
+            tvDeg.text = "-"; tvPred.text = "Butuh data minimal 2 bulan. JHOLY mencatat health tiap bulan otomatis."
+        }
+    }
+
+    // ---------- 6. Internet ----------
+    private fun buildNet() {
+        val (c, tag) = ensure(content, "KECEPATAN INTERNET", "Internet Cepat", "Pilih profil \u2014 langsung mengubah estimasi baterai.")
+        netTag = tag
+        val sw = u.sw("Hitung dengan internet aktif", "Mati = estimasi tanpa data", P.bool(this, "inet", true)) { v -> P.putBool(this, "inet", v); refresh() }
+        c.addView(sw.first)
+        netInfo = u.tv("", 13f, u.blue, true); c.addView(netInfo)
+        netBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }; c.addView(netBox)
+        c.addView(u.btn("Buka Panel Internet", false) {
+            open(Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY))
+        })
+        c.addView(u.tv("Kecepatan di atas adalah profil estimasi. Kecepatan sebenarnya ditampilkan dari data sistem. Turbo memakai baterai lebih banyak, Hemat menambah estimasi.", 11f, u.grey))
+    }
+
+    private fun renderNets() {
+        val cur = P.int(this, "net", 2)
+        netBox.removeAllViews()
+        for (i in 0..3) netBox.addView(u.opt(Cfg.netNames[i] + "   " + Cfg.netMbps[i] + " Mbps", Cfg.netDesc[i], i == cur) { P.putInt(this, "net", i); renderNets(); refresh() })
+    }
+
+    private fun netText(): String {
+        return try {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return "Tidak ada koneksi"
+            val type = if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) "Wi-Fi" else if (caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) "Seluler" else "Lainnya"
+            type + " \u2022 ~" + (caps.linkDownstreamBandwidthKbps / 1000) + " Mbps (perkiraan sistem)"
+        } catch (e: Exception) { "Info jaringan tidak tersedia" }
+    }
+
+    // ---------- 7. Kalibrasi ketikan ----------
+    @Suppress("DEPRECATION")
+    private fun buzz() {
+        if (!P.bool(this, "hon", true)) return
+        val ms = P.int(this, "hap", 45); if (ms <= 0) return
+        try { (getSystemService(Context.VIBRATOR_SERVICE) as Vibrator).vibrate(VibrationEffect.createOneShot(ms.toLong(), VibrationEffect.DEFAULT_AMPLITUDE)) } catch (_: Exception) {}
+    }
+
+    private fun buildTyping() {
+        val (c, tag) = ensure(content, "KALIBRASI KETIKAN", "Ketikan Biar Enak", "Getar nyala atau mati, kalibrasi tetap bisa jalan. Atur getar & ukuran tombol, lalu tes ketik.")
+        tag.text = if (P.bool(this, "hon", true)) "Getar ON" else "Getar OFF"; tag.setTextColor(u.green)
+        val sw = u.sw("Getar Saat Mengetik", "", P.bool(this, "hon", true)) { v -> P.putBool(this, "hon", v); tag.text = if (v) "Getar ON" else "Getar OFF"; updHap() }
+        hapSub = sw.second; c.addView(sw.first)
+        val b = u.box(c, u.card, 14, 16, 10)
+        hapVal = u.tv("", 14f, Color_WHITE, true); b.addView(hapVal)
+        b.addView(u.seek(0, 50, P.int(this, "hap", 45), { P.putInt(this, "hap", it); updHap() }))
+        b.addView(u.tv("0 = sangat halus, 50 = terasa kuat. Coba tekan \"Tes Getar\".", 12f, u.grey))
+        b.addView(u.btn("Tes Getar", false) { buzz() })
+        ksVal = u.tv("", 14f, Color_WHITE, true); b.addView(ksVal)
+        b.addView(u.seek(80, 130, P.int(this, "ks", 121), { P.putInt(this, "ks", it); updHap() }, { renderKeys() }))
+        b.addView(u.tv("Tombol lebih besar = lebih gampang kena, tombol lebih kecil = lebih banyak ruang layar.", 12f, u.grey))
+        val s2 = u.sw("Suara Ketikan", "", P.bool(this, "snd", false)) { v -> P.putBool(this, "snd", v) }
+        s2.second.visibility = View.GONE; b.addView(s2.first)
+        c.addView(u.tv("TES KALIBRASI \u2022 KETIK KALIMAT INI", 11f, u.grey, true).apply { setPadding(0, u.dp(12), 0, u.dp(6)) })
+        tgtTv = u.tv(TGT, 18f, u.blue); tgtTv.setPadding(u.dp(12), u.dp(12), u.dp(12), u.dp(12)); tgtTv.background = u.rr(u.inC, 14); c.addView(tgtTv)
+        ti = EditText(this).apply {
+            hint = "Ketik di sini atau pakai keyboard di bawah..."; setTextColor(Color_WHITE); setHintTextColor(u.grey)
+            background = u.rr(u.inC, 14, u.line); setPadding(u.dp(14), u.dp(10), u.dp(14), u.dp(10)); isSingleLine = true
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b2: Int, c2: Int) {}
+                override fun onTextChanged(s: CharSequence?, a: Int, b2: Int, c2: Int) {}
+                override fun afterTextChanged(s: Editable?) { if (guard) return; typed = s?.toString() ?: ""; buzz(); kStat() }
+            })
+        }
+        c.addView(ti, LinearLayout.LayoutParams(-1, -2).apply { topMargin = u.dp(10) })
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        fun tile(l: String): TextView {
+            val bx = u.box(null, u.inC, 10, 16, 10); bx.addView(u.tv(l, 11f, u.grey)); val v = u.tv("", 16f, Color_WHITE, true); bx.addView(v)
+            bx.layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { topMargin = u.dp(10); leftMargin = u.dp(3); rightMargin = u.dp(3) }
+            row.addView(bx); return v
+        }
+        kKpm = tile("KECEPATAN"); kAcc = tile("AKURASI"); kPrg = tile("PROGRES"); c.addView(row)
+        kBar = u.bar(); c.addView(kBar)
+        kRes = u.tv("", 13f, u.grey); c.addView(kRes)
+        val rs = u.btn("Ulangi Kalibrasi") { typed = ""; t0 = 0; setTyped(); kStat() }
+        val sv = u.btn("Simpan Pengaturan", false) { toast("Pengaturan tersimpan") }
+        u.pair(c, rs, sv)
+        c.addView(u.tv("Pengaturan getar & ukuran tombol tersimpan otomatis saat diubah.", 12f, u.grey))
+        kbTitle = u.tv("", 14f, Color_WHITE, true).apply { setPadding(0, u.dp(10), 0, 0) }; c.addView(kbTitle)
+        kbBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }; c.addView(kbBox)
+        updHap(); renderKeys(); kStat()
+    }
+
+    private fun updHap() {
+        val on = P.bool(this, "hon", true); val ms = P.int(this, "hap", 45); val ks = P.int(this, "ks", 121)
+        hapSub.text = (if (on) "Nyala" else "Mati") + " \u2022 Kekuatan " + ms + " ms"
+        hapVal.text = "Kekuatan Getar: " + ms + " ms"; ksVal.text = "Ukuran Tombol Keyboard: " + ks + "%"; kbTitle.text = "Keyboard Percobaan \u2022 Ukuran " + ks + "%"
+    }
+
+    private fun setTyped() { guard = true; ti.setText(typed); ti.setSelection(typed.length); guard = false }
+
+    private fun kStat() {
+        if (typed.isEmpty()) t0 = 0 else if (t0 == 0L) t0 = System.currentTimeMillis()
+        val acc = Typing.acc(TGT, typed); val prg = Typing.prog(TGT, typed)
+        val kpm = if (t0 == 0L) 0 else Typing.kpm(typed.length, System.currentTimeMillis() - t0)
+        kKpm.text = "" + kpm + " KPM"; kAcc.text = "" + acc + "%"; kPrg.text = "" + prg + "%"; kBar.progress = prg
+        kRes.text = if (prg >= 100) "Hasil kalibrasi: selesai \u2022 " + kpm + " KPM \u2022 akurasi " + acc + "%." else "Hasil kalibrasi: ketik kalimat di atas \u2014 akurasi & kecepatan langsung muncul."
+    }
+
+    private fun renderKeys() {
+        kbBox.removeAllViews()
+        val ks = P.int(this, "ks", 121)
+        val rows = arrayOf("QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM")
+        fun key(label: String, w: Float, act: (View) -> Unit) = Button(this).apply {
+            text = label; isAllCaps = false; setTextColor(Color_WHITE); minWidth = 0; minimumWidth = 0; minHeight = 0; minimumHeight = 0
+            setPadding(0, 0, 0, 0); background = u.rr(u.card, 10, u.line)
+            layoutParams = LinearLayout.LayoutParams(0, u.dp(46 * ks / 100), w).apply { setMargins(u.dp(2), u.dp(2), u.dp(2), u.dp(2)) }
+            setOnClickListener { v -> buzz(); if (P.bool(this@MainActivity, "snd", false)) v.playSoundEffect(SoundEffectConstants.CLICK); act(v) }
+        }
+        for (r in rows) {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER }
+            for (ch in r) row.addView(key(ch.toString(), 1f) { typed += ch.lowercaseChar(); setTyped(); kStat() })
+            kbBox.addView(row)
+        }
+        val last = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        last.addView(key("\u232B Hapus", 2f) { typed = typed.dropLast(1); setTyped(); kStat() })
+        last.addView(key("Spasi", 5f) { typed += " "; setTyped(); kStat() })
+        last.addView(key("Ulang", 2f) { typed = ""; t0 = 0; setTyped(); kStat() })
+        kbBox.addView(last)
+    }
+
+    // ---------- 8. SOT ----------
+    private fun buildSot() {
+        val (c, tag) = ensure(content, "CEK SOT AKURAT", "Screen On Time", "")
+        sTag = tag; tag.text = "Belum Dicek"; tag.setTextColor(u.green)
+        sDesc = c.getChildAt(c.childCount - 1) as TextView
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        fun tile(l: String, col: Int): TextView {
+            val bx = u.box(null, col, 10, 16, 10); bx.addView(u.tv(l, 11f, u.grey)); val v = u.tv("", 15f, Color_WHITE, true); bx.addView(v)
+            bx.layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { topMargin = u.dp(10); leftMargin = u.dp(3); rightMargin = u.dp(3) }
+            row.addView(bx); return v
+        }
+        sUsed = tile("TERPAKAI", u.inC); sRem = tile("SISA SOT", u.blue); sTot = tile("TOTAL", u.inC); c.addView(row)
+        sBar = u.bar(); c.addView(sBar); sMsg = u.tv("", 12f, u.grey); c.addView(sMsg)
+        c.addView(u.btn("\u25F7 Cek SOT Akurat") { sTag.text = "Sudah Dicek"; loadUsage(); renderApps(); refresh() })
+    }
+
+    // ---------- 9. Tab + Detektor boros + Pembersih ----------
+    private fun buildTabs() {
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; background = u.rr(u.card, 22, u.line); setPadding(u.dp(5), u.dp(5), u.dp(5), u.dp(5)) }
+        val names = arrayOf("Hasil Scan", "Pembersih", "Mode Hemat")
+        tabBtns = names.mapIndexed { i, n ->
+            Button(this).apply { text = n; isAllCaps = false; setTextColor(Color_WHITE); minHeight = 0; minimumHeight = 0; setOnClickListener { selTab(i) } }
+        }
+        tabBtns.forEach { row.addView(it, LinearLayout.LayoutParams(0, u.dp(42), 1f)) }
+        content.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = u.dp(12) })
+        scanPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        cleanPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+        content.addView(scanPanel); content.addView(cleanPanel)
+
+        scanPanel.addView(u.tv("DETEKTOR BOROS \u2022 SEMUA APLIKASI", 11f, u.orange, true).apply { setPadding(0, u.dp(14), 0, 0) })
+        val hd = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        hd.addView(u.tv("Semua Aplikasi yang boros baterai", 20f, Color_WHITE, true), LinearLayout.LayoutParams(0, -2, 1f))
+        tmah = u.pill("", u.orange); hd.addView(tmah); scanPanel.addView(hd)
+        scanPanel.addView(u.tv("Urut otomatis dari paling boros ke paling irit. Matikan Background untuk langsung memangkas total boros realtime.", 12f, u.grey))
+        val c = u.box(scanPanel)
+        val fr = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        filterBtns = arrayOf("Semua", "Boros Saja", "Normal").mapIndexed { i, n ->
+            Button(this).apply { text = n; isAllCaps = false; setTextColor(Color_WHITE); minHeight = 0; minimumHeight = 0; setOnClickListener { filter = i; renderApps() } }
+        }
+        filterBtns.forEach { fr.addView(it, LinearLayout.LayoutParams(0, u.dp(44), 1f).apply { setMargins(u.dp(2), 0, u.dp(2), 0) }) }
+        c.addView(fr)
+        c.addView(EditText(this).apply {
+            hint = "Cari Aplikasi..."; setTextColor(Color_WHITE); setHintTextColor(u.grey); isSingleLine = true
+            background = u.rr(u.inC, 14, u.line); setPadding(u.dp(14), u.dp(10), u.dp(14), u.dp(10))
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c2: Int) {}
+                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c2: Int) {}
+                override fun afterTextChanged(s: Editable?) { query = (s?.toString() ?: "").lowercase(); renderApps() }
+            })
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = u.dp(10) })
+        permBtn = u.btn("Izinkan Akses Penggunaan") { open(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }; c.addView(permBtn)
+        val la = u.btn("Batasi Semua yang Boros") {
+            val s = P.limited(this); var n = 0
+            apps.filter { share(it) >= 10f }.forEach { s.add(it.pkg); n++ }
+            P.putLimited(this, s); renderApps(); refresh(); toast("$n aplikasi ditandai. Terapkan di sistem lewat tombol 'Atur di pengaturan sistem' pada tiap aplikasi.")
+        }
+        val fa = u.btn("Bebaskan Semua", false) { P.putLimited(this, emptySet()); renderApps(); refresh() }
+        u.pair(c, la, fa)
+        cntTv = u.tv("", 12f, u.grey); c.addView(cntTv)
+        appsBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }; scanPanel.addView(appsBox)
+
+        val cc = u.box(cleanPanel)
+        cc.addView(u.tv("PEMBERSIH", 11f, u.blue, true)); cc.addView(u.tv("Bersihkan & Tinjau", 22f, Color_WHITE, true))
+        cc.addView(u.tv("Android 14+ tidak mengizinkan aplikasi lain menghentikan proses aplikasi lain, jadi JHOLY tidak menghapus apa pun di luar dirinya. Yang bisa dilakukan: bersihkan cache JHOLY dan membuka pengaturan sistem yang tepat.", 12f, u.grey))
+        cleanRes = u.tv("Siap membersihkan cache JHOLY.", 14f, Color_WHITE); cleanRes.setPadding(0, u.dp(10), 0, 0); cc.addView(cleanRes)
+        cc.addView(u.btn("Bersihkan Cache JHOLY") {
+            var freed = 0L
+            fun del(f: java.io.File?) { if (f == null) return; f.listFiles()?.forEach { x -> if (x.isDirectory) del(x); freed += x.length(); x.delete() } }
+            del(cacheDir); del(externalCacheDir)
+            cleanRes.text = "Selesai \u2022 " + (freed / 1024) + " KB cache JHOLY dibersihkan."
+        })
+        cc.addView(u.btn("Buka Penyimpanan Sistem", false) { open(Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)) })
+        cc.addView(u.btn("Buka Optimasi Baterai Sistem", false) { open(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) })
+        reviewBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }; cc.addView(reviewBox)
+        selTab(0)
+    }
+
+    private fun selTab(i: Int) {
+        scanPanel.visibility = if (i == 1) View.GONE else View.VISIBLE
+        cleanPanel.visibility = if (i == 1) View.VISIBLE else View.GONE
+        tabBtns.forEachIndexed { k, b -> b.background = if (k == i) u.rr(u.blue, 17) else u.rr(u.card, 17) }
+        if (i == 2) scroll.post { scroll.smoothScrollTo(0, modeCard.top) }
+    }
+
+    private fun share(a: AppUse): Float = a.ms * 100f / sotMs.coerceAtLeast(1L)
+
+    private fun loadUsage() {
+        apps = UsageStatsHelper.all(this)
+        sotMs = apps.sumOf { it.ms }
+    }
+
+    private fun renderApps() {
+        val lim = P.limited(this)
+        filterBtns.forEachIndexed { k, b -> b.background = if (k == filter) u.rr(u.blue, 14) else u.rr(u.inC, 14) }
+        val list = apps.filter { a ->
+            val boros = share(a) >= 10f
+            (filter == 0 || (filter == 1 && boros) || (filter == 2 && !boros)) && a.label.lowercase().contains(query)
+        }
+        val consumed = info?.let { ((100 - it.percent) / 100f * (if (it.fullMah > 0) it.fullMah else ChargingHelper.DESIGN_MAH)).toInt() } ?: 0
+        tmah.text = "" + consumed + " mAh"
+        val limShare = apps.filter { lim.contains(it.pkg) }.sumOf { share(it).toDouble() }.toFloat()
+        cntTv.text = "Menampilkan " + list.size + " dari " + apps.size + " aplikasi \u2022 " + apps.count { lim.contains(it.pkg) } + " ditandai \u2022 Total boros " + Math.round(100f - limShare) + "%"
+        reviewBox.removeAllViews()
+        val rv = Clean.targets(apps.map { it.pkg } + packageName, packageName).take(5)
+        if (rv.isNotEmpty()) reviewBox.addView(u.tv("Aplikasi terlama dipakai \u2014 tinjau pengaturannya:", 13f, u.grey, true).apply { setPadding(0, u.dp(12), 0, u.dp(4)) })
+        for (pk in rv) {
+            val ap = apps.firstOrNull { it.pkg == pk } ?: continue
+            reviewBox.addView(u.btn(ap.label + " \u2022 " + UsageStatsHelper.fmt(ap.ms), false) { open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + pk))) })
+        }
+        appsBox.removeAllViews()
+        if (!UsageStatsHelper.hasPermission(this)) { appsBox.addView(u.tv("Aktifkan Akses Penggunaan untuk melihat daftar aplikasi.", 13f, u.grey)); return }
+        for (a in list) {
+            val sh = share(a); val isLim = lim.contains(a.pkg)
+            val c = u.box(appsBox, u.card, 12, 20, 10)
+            val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
+            top.addView(ImageView(this).apply {
+                try { setImageDrawable(packageManager.getApplicationIcon(a.pkg)) } catch (_: Exception) {}
+                layoutParams = LinearLayout.LayoutParams(u.dp(44), u.dp(44)).apply { rightMargin = u.dp(10) }
+            })
+            val mid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            mid.addView(u.tv(a.label, 16f, Color_WHITE, true))
+            mid.addView(u.tv((if (isLim) "Ditandai batasi" else "Aktif") + (if (sh >= 10f) " \u2022 Layar Lama" else "") + " \u2022 #" + (apps.indexOf(a) + 1) + " paling boros", 12f, if (isLim) u.green else u.red))
+            mid.addView(u.tv("SOT " + UsageStatsHelper.fmt(a.ms), 12f, u.grey))
+            top.addView(mid, LinearLayout.LayoutParams(0, -2, 1f))
+            val right = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = android.view.Gravity.END }
+            right.addView(u.tv(String.format(Locale.US, "%.0f%%", sh), 20f, Color_WHITE, true))
+            right.addView(u.tv("" + (sh / 100f * consumed).toInt() + " mAh", 12f, u.grey))
+            top.addView(right); c.addView(top)
+            c.addView(u.bar(if (isLim) u.green else u.red).apply { progress = sh.toInt().coerceIn(0, 100) })
+            val sw = u.sw("Batasi Background", if (isLim) "Ditandai \u2022 terapkan di sistem" else "Background: ON \u2022 Jalan", isLim) { v ->
+                val s = P.limited(this)
+                if (v) { s.add(a.pkg); toast("Ditandai. Di halaman yang terbuka pilih Baterai > Dibatasi untuk " + a.label); open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + a.pkg))) } else s.remove(a.pkg)
+                P.putLimited(this, s); renderApps(); refresh()
+            }
+            c.addView(sw.first)
+            c.addView(u.tv("Atur di pengaturan sistem \u203A", 12f, u.blue, true).apply {
+                setPadding(0, u.dp(8), 0, 0)
+                setOnClickListener { open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + a.pkg))) }
+            })
+        }
+    }
+
+    // ---------- 10. Test 1000x ----------
+    private fun buildTest() {
+        val (c, tag) = ensure(content, "TEST 1000x \u2022 CEK NO BUG", "Test 1000x - Cek No Bug",
+            "Simulasi otomatis 1000\u00D7 untuk 8 area: scan, bersihkan, mode hemat, toggle aplikasi, internet, realtime, kalibrasi ketik & kalibrasi baterai. Test ini hanya menguji logika, tidak mengubah pengaturan asli kamu.")
+        tBadge = tag; tag.text = "Belum Dites"
+        val b = u.box(c, u.inC, 12, 16, 10)
+        tProg = u.tv("Test 0 / 1000", 15f, u.blue, true); b.addView(tProg)
+        tBar = u.bar(); b.addView(tBar)
+        areasBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }; c.addView(areasBox)
+        paintAreas(null, null)
+        tGo = u.btn("\u270E Jalankan Test 1000\u00D7") { startTest() }; c.addView(tGo)
+        c.addView(u.tv("Tombol terkunci otomatis saat test berjalan \u2014 tidak bisa double-click.", 12f, u.grey))
+    }
+
+    private fun paintAreas(fails: IntArray?, done: Boolean?) {
+        areasBox.removeAllViews()
+        SelfTest.AREAS.forEachIndexed { i, n ->
+            val st = if (fails == null) "Menunggu" else if (done == true) (if (fails[i] == 0) "\u2713 Lulus" else "\u2717 " + fails[i] + " gagal") else "Berjalan"
+            val col = if (fails == null) u.grey else if (done == true && fails[i] == 0) u.green else if (done == true) u.red else u.blue
+            val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(u.dp(12), u.dp(8), u.dp(12), u.dp(8)); background = u.rr(u.inC, 14); layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = u.dp(6) } }
+            r.addView(u.tv(n, 14f, Color_WHITE, true), LinearLayout.LayoutParams(0, -2, 1f)); r.addView(u.tv(st, 13f, col, true)); areasBox.addView(r)
+        }
+    }
+
+    private fun startTest() {
+        if (testRunning) return
+        testRunning = true; tGo.isEnabled = false; tBadge.text = "Berjalan"
+        val fails = IntArray(8); var n = 0
+        paintAreas(fails, false)
+        val step = object : Runnable {
+            override fun run() {
+                for (k in 0 until 25) { val r = SelfTest.iteration(n++); for (a in 0..7) if (!r[a]) fails[a]++ }
+                tProg.text = "Test $n / 1000"; tBar.progress = n / 10
+                if (n >= 1000) {
+                    testRunning = false; tGo.isEnabled = true; paintAreas(fails, true)
+                    tBadge.text = if (fails.sum() == 0) "Lulus 1000/1000" else "Ada gagal"
+                } else h.postDelayed(this, 20)
+            }
+        }
+        h.post(step)
+    }
+
+    // ---------- 11. APK Native ----------
+    private fun buildApk() {
+        val (c, tag) = ensure(content, "VERSI APK NATIVE \u2022 IQOO Z9", "Versi APK Native", "Aplikasi ini membaca sensor HP langsung: baterai, SOT, daya cas, dan notifikasi persisten.")
+        tag.text = "APK Ready"; tag.setTextColor(u.blue)
+        val items = arrayOf("PACKAGE_USAGE_STATS \u2014 SOT per aplikasi", "POST_NOTIFICATIONS \u2014 notifikasi persisten", "FOREGROUND_SERVICE \u2014 pemantau berbasis event", "WRITE_SETTINGS \u2014 batas kecerahan mode hemat", "VIBRATE \u2014 getar kalibrasi ketikan", "ACCESS_NETWORK_STATE \u2014 info koneksi")
+        c.addView(u.tv("Izin yang Dibutuhkan", 15f, Color_WHITE, true).apply { setPadding(0, u.dp(10), 0, u.dp(4)) })
+        items.forEach { c.addView(u.tv("\u2022 $it", 12f, u.grey)) }
+        c.addView(u.tv("Rumus Asli", 15f, Color_WHITE, true).apply { setPadding(0, u.dp(10), 0, u.dp(4)) })
+        c.addView(u.tv("\u2022 SOT = jumlah waktu layar aktif dari UsageStatsManager\n\u2022 Watt = Volt \u00D7 Ampere dari BatteryManager\n\u2022 Health = (Kapasitas Saat Ini / 6000) \u00D7 100%", 12f, u.grey))
+        val f = u.box(content); f.addView(u.tv("\u25CF Privasi terjaga", 15f, u.green, true))
+        f.addView(u.tv("Semua data diproses di HP, tanpa internet. JHOLY v1.6 Final.", 12f, u.grey))
+    }
+
+    // ---------- refresh realtime ----------
+    private fun refresh() {
+        val i = Tracker.onBattery(this); info = i
+        val pct = i?.percent ?: 0
+        val mode = P.int(this, "mode", 0); val on = P.bool(this, "modeOn", false)
+        val lim = P.limited(this)
+        val limShare = apps.filter { lim.contains(it.pkg) }.sumOf { share(it).toDouble() }.toFloat()
+        val e = Est.calc(pct, (sotMs / 60000).toInt(), mode, on, P.int(this, "net", 2), P.bool(this, "inet", true), limShare)
+        tvPct.text = "$pct%"
+        val hot = (i?.tempC ?: 0f) >= 37f
+        tvHot.text = if (hot) "\u25CF Panas" else "\u25CF Normal"; tvHot.setTextColor(if (hot) u.red else u.green)
+        tvBoros.text = "Total boros terdeteksi: " + Math.round(100f - limShare) + "%"
+        hBar.progress = pct; hBarTx.text = "Sisa $pct% \u2022 " + Est.fmt(e.rem)
+        tTemp.text = if (i == null) "-" else String.format(Locale.US, "%.1f\u00B0C", i.tempC)
+        tHealth.text = if (i == null || i.healthPct < 0) "-" else "" + i.healthPct + "%"
+        tEst.text = Est.fmt(e.rem)
+        if (i != null) {
+            tvChargeState.text = if (i.charging) String.format(Locale.US, "Mengisi \u2022 %.1f W", i.watt) else "Tidak Ngecas"
+            tvChargeSub.text = if (i.charging) String.format(Locale.US, "%.2f V \u00D7 %d mA (daya sisi baterai)", i.voltV, i.currentMa) else "Colok charger untuk melihat watt realtime"
+        }
+        modeEst.text = "Estimasi sekarang " + Est.fmt(e.rem) + " dengan " + Cfg.modeNames[mode] + (if (on) "." else " (mode OFF).")
+        modeSub.text = Cfg.modeNames[mode]
+        modeStatus.text = if (on) "ON \u2014 Hemat aktif" else "OFF \u2014 Hemat mati"
+        sDesc.text = "Dihitung dari sisa baterai $pct%, total boros " + Math.round(100f - limShare) + "%, dan mode " + Cfg.modeNames[mode] + "."
+        sUsed.text = Est.fmt(e.used); sRem.text = Est.fmt(e.rem); sTot.text = Est.fmt(e.total)
+        val up = if (e.total > 0) e.used * 100 / e.total else 0
+        sBar.progress = up; sMsg.text = "Terpakai $up% \u2022 Terpakai + sisa = total, tidak pernah minus atau NaN."
+        netInfo.text = netText(); netTag.text = if (P.bool(this, "inet", true)) "Internet ON" else "Internet OFF"
+        // health
+        if (i == null || i.healthPct < 0) {
+            hvBig.text = "-"; hvCalc.text = "Belum bisa dihitung"; hvCur.text = "Perlu baterai minimal 5% dan sensor CHARGE_COUNTER aktif."; hvBar.progress = 0; hvLost.text = ""
+        } else {
+            hvBig.text = "" + i.healthPct + "%"
+            hvCalc.text = "(" + i.fullMah + " / " + ChargingHelper.DESIGN_MAH + ") \u00D7 100% = " + i.healthPct + "%"
+            hvCur.text = "Kapasitas Saat Ini: " + i.fullMah + " mAh"; hvBar.progress = i.healthPct
+            hvLost.text = "Kapasitas hilang: " + (ChargingHelper.DESIGN_MAH - i.fullMah).coerceAtLeast(0) + " mAh dari " + ChargingHelper.DESIGN_MAH + " mAh."
+        }
+        tvCycle.text = if (i != null && i.cycle >= 0) "" + i.cycle + " siklus" else "tidak tersedia"
+        tvVolt.text = if (i == null) "-" else String.format(Locale.US, "%.2f V", i.voltV)
+        val cnt = P.int(this, "tCnt", 0)
+        tvAvgT.text = if (cnt > 0) String.format(Locale.US, "%.1f\u00B0C", P.float(this, "tSum", 0f) / cnt) else "-"
+        if (P.int(this, "calStep", 0) != shownStep) renderCal()
+    }
+}
