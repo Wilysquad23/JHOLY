@@ -1,6 +1,8 @@
 package com.jholy.app
 
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.PowerManager
 import android.provider.Settings
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -44,7 +46,7 @@ object Crash {
 }
 
 object Cfg {
-    const val VERSION = "2.6.5"
+    const val VERSION = "3.0.0"
     const val BASE_SOT = 322
     val modeNames = arrayOf("Hemat Normal", "Hemat Ekstra", "Ultra Hemat")
     val modeBonus = intArrayOf(0, 160, 310)
@@ -112,6 +114,46 @@ object Calib {
     }
 }
 
+/** Sampel baterai tiap 5 menit, disimpan 24 jam (288 titik). */
+object Samples {
+    class S(val t: Long, val pct: Int, val chg: Boolean, val temp: Float)
+    private const val KEY = "samples"
+    private const val MAXN = 288
+
+    fun record(c: Context, i: BatteryInfo) {
+        val now = System.currentTimeMillis()
+        if (now - P.long(c, "sLast", 0L) < 5 * 60_000L) return
+        P.putLong(c, "sLast", now)
+        val old = P.str(c, KEY, "")
+        val parts = if (old.isEmpty()) ArrayList<String>() else ArrayList<String>(old.split(";"))
+        parts.add("" + (now / 1000L) + "," + i.percent + "," + (if (i.charging) 1 else 0) + "," + Math.round(i.tempC * 10f))
+        while (parts.size > MAXN) parts.removeAt(0)
+        P.putStr(c, KEY, parts.joinToString(";"))
+    }
+
+    fun load(c: Context): List<S> {
+        val raw = P.str(c, KEY, "")
+        if (raw.isEmpty()) return emptyList()
+        val out = ArrayList<S>()
+        for (p in raw.split(";")) {
+            val f = p.split(",")
+            if (f.size < 4) continue
+            try { out.add(S(f[0].toLong() * 1000L, f[1].toInt(), f[2] == "1", f[3].toInt() / 10f)) } catch (e: Exception) {}
+        }
+        return out
+    }
+
+    /** Rata-rata persen terpakai per jam saat tidak mengisi. -1 kalau data belum cukup. */
+    fun drainPerHour(l: List<S>): Float {
+        var lost = 0f; var ms = 0L
+        for (k in 1 until l.size) {
+            val a = l[k - 1]; val b = l[k]
+            if (!a.chg && !b.chg && b.pct <= a.pct && b.t - a.t < 20L * 60_000L) { lost += (a.pct - b.pct); ms += (b.t - a.t) }
+        }
+        return if (ms < 30L * 60_000L) -1f else lost * 3600000f / ms
+    }
+}
+
 object History {
     private fun key() = "h_" + SimpleDateFormat("yyyyMM", Locale.US).format(Date())
     fun record(c: Context, health: Int) {
@@ -124,7 +166,26 @@ object History {
 
 object ModeManager {
     fun canWrite(c: Context) = Settings.System.canWrite(c)
-    fun apply(c: Context, on: Boolean, mode: Int): String {
+
+    fun hasSecure(c: Context): Boolean =
+        c.checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") == PackageManager.PERMISSION_GRANTED
+
+    fun sysSaverOn(c: Context): Boolean = try {
+        (c.getSystemService(Context.POWER_SERVICE) as PowerManager).isPowerSaveMode
+    } catch (e: Exception) { false }
+
+    /** Menyalakan/mematikan Penghemat Baterai sistem. Hanya bisa kalau izin WRITE_SECURE_SETTINGS sudah diberikan lewat adb. */
+    private fun sysSaver(c: Context, on: Boolean): String {
+        if (!hasSecure(c)) return ""
+        return try {
+            Settings.Global.putInt(c.contentResolver, "low_power", if (on) 1 else 0)
+            " \u2022 Penghemat Baterai sistem " + (if (on) "ON" else "OFF")
+        } catch (e: Exception) { " \u2022 Penghemat sistem gagal: " + e.message }
+    }
+
+    fun apply(c: Context, on: Boolean, mode: Int): String = applyBright(c, on, mode) + sysSaver(c, on)
+
+    private fun applyBright(c: Context, on: Boolean, mode: Int): String {
         if (!canWrite(c)) return "Izin ubah pengaturan sistem belum aktif"
         val cr = c.contentResolver
         return try {
@@ -160,6 +221,7 @@ object Tracker {
             History.record(c, i.healthPct)
         }
         Calib.update(c, i.percent, i.charging)
+        Samples.record(c, i)
         if (P.bool(c, "modeOn", false) && P.bool(c, "auto", false)) {
             val d = if (i.percent <= 20) 2 else if (i.percent <= 50) 1 else 0
             if (d != P.int(c, "mode", 0)) { P.putInt(c, "mode", d); ModeManager.apply(c, true, d) }

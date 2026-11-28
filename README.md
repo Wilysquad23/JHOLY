@@ -1,7 +1,25 @@
-# jholy2 v2.6.5 - Pembersih & Detektor Boros Baterai
+# jholy2 v3.0.0 - Pembersih & Detektor Boros Baterai
 
 Aplikasi Android native (Kotlin) untuk **iQOO Z9 - OriginOS - Android 16** (bisa di Android 10 sampai 16).
 Preview web (simulasi): `docs/index.html`.
+
+## Baru di v3.0.0
+- **Menu 5 halaman** (Beranda, Hemat, Baterai, Aplikasi, Log) menggantikan satu halaman panjang. Halaman terakhir diingat.
+- **Pemeriksaan Setup** di Beranda: daftar izin dan pengaturan yang membuat penghemat jalan terus (notifikasi, service hidup, bebas optimasi baterai, akses penggunaan, ubah kecerahan, mikrofon, akses semua file), masing-masing dengan tombol Perbaiki.
+- **Grafik baterai 24 jam** (dicatat tiap 5 menit), laju pemakaian %/jam, dan perkiraan habis.
+- **Tile Quick Settings "Mode Hemat"**: tarik panel cepat, edit tile, tambahkan Mode Hemat. Satu ketukan menyalakan atau mematikan tanpa membuka aplikasi.
+- Semua fitur v2.7.x (jeduk ikut bass, pembersih storage, analisis AI, log) tetap ada.
+
+## Baru di v2.7.1
+- **Analisis dengan AI**: satu tombol di kartu Log menyalin log + pertanyaan siap pakai, lalu membuka menu bagikan ke aplikasi AI (Claude, ChatGPT, Gemini). Log kini memuat profil HP: RAM, storage, kecerahan, tren health, dan 10 aplikasi teratas.
+
+## Baru di v2.7.0
+- **Jeduk ikut lagu**: membaca bass dari output audio (Visualizer, butuh izin mikrofon; suara tidak direkam). Kalau Visualizer gagal di HP, otomatis kembali ke ketukan tetap 280 ms. Hasilnya tercatat di log (`viz: aktif` atau `viz: gagal`).
+- **Penghemat Baterai sistem ikut Mode Hemat**: butuh izin khusus sekali saja lewat adb dari komputer atau Shizuku/Wireless debugging:
+  `adb shell pm grant com.jholy2.app android.permission.WRITE_SECURE_SETTINGS`
+  Tanpa izin ini aplikasi hanya membatasi kecerahan, dan status Penghemat sistem ditampilkan saja.
+- **Pembersih Storage nyata**: Pindai File Sampah (.tmp, .log, .bak, thumbnail, APK di Download) lalu hapus dengan konfirmasi. Butuh Akses Semua File.
+- Tombol Bebaskan dari Optimasi Baterai supaya OriginOS tidak mematikan service.
 
 ## Baru di v2.6.5
 - **Penghemat jalan terus**: service `START_STICKY`, `stopWithTask=false`, dan dijadwalkan hidup lagi 5 detik setelah di-swipe atau dimatikan sistem. Toggle Mode Hemat dan Notifikasi disinkronkan dengan tombol di notifikasi (satu sumber data).

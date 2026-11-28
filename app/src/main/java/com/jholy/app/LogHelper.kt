@@ -1,6 +1,9 @@
 package com.jholy.app
 
 import android.app.Activity
+import android.app.ActivityManager
+import android.os.StatFs
+import android.provider.Settings
 import android.app.NotificationManager
 import android.content.ContentValues
 import android.content.Context
@@ -46,12 +49,40 @@ object LogHelper {
             sb.append("Akses semua file: ").append(hasAllFiles()).append("\n")
             sb.append("Tanpa batasan baterai: ").append((c.getSystemService(Context.POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(c.packageName)).append("\n")
         } catch (e: Exception) { sb.append("Izin: gagal baca ").append(e.message).append("\n") }
+        sb.append("\n-- Profil HP --\n")
+        try {
+            val mi = ActivityManager.MemoryInfo()
+            (c.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(mi)
+            sb.append("RAM: ").append(mi.totalMem / 1048576).append(" MB total, ").append(mi.availMem / 1048576).append(" MB bebas, lowMemory=").append(mi.lowMemory).append("\n")
+            val sf = StatFs(Environment.getDataDirectory().path)
+            sb.append("Storage data: ").append(sf.availableBytes / 1048576).append(" MB bebas dari ").append(sf.totalBytes / 1048576).append(" MB\n")
+            sb.append("Penghemat Baterai sistem: ").append(ModeManager.sysSaverOn(c)).append(" | izin kontrol: ").append(ModeManager.hasSecure(c)).append("\n")
+            sb.append("Kecerahan: ").append(Settings.System.getInt(c.contentResolver, Settings.System.SCREEN_BRIGHTNESS, -1))
+                .append("/255, otomatis=").append(Settings.System.getInt(c.contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE, -1)).append("\n")
+            sb.append("Timeout layar: ").append(Settings.System.getInt(c.contentResolver, Settings.System.SCREEN_OFF_TIMEOUT, -1) / 1000).append(" dtk\n")
+            sb.append("Health 6 bulan terakhir (%): ").append(History.last6(c).joinToString(", ")).append("\n")
+        } catch (e: Exception) { sb.append("Profil: gagal baca ").append(e.message).append("\n") }
+        try {
+            val apps = UsageStatsHelper.all(c)
+            val tot = apps.sumOf { it.ms }
+            sb.append("SOT hari ini: ").append(UsageStatsHelper.fmt(tot)).append(". Aplikasi teratas:\n")
+            apps.take(10).forEach { sb.append("  - ").append(it.label).append(" (").append(it.pkg).append("): ").append(UsageStatsHelper.fmt(it.ms)).append("\n") }
+        } catch (e: Exception) { sb.append("SOT: gagal baca ").append(e.message).append("\n") }
         sb.append("\n-- Peristiwa service (terbaru di bawah) --\n")
         sb.append(P.str(c, "dbg", "(kosong)")).append("\n")
         sb.append("-- Error terakhir --\n")
         sb.append(P.str(c, "lastErr", "(tidak ada)")).append("\n")
         return sb.toString()
     }
+
+    /** Pertanyaan siap pakai + log, untuk ditempel ke AI (Claude, ChatGPT, Gemini). */
+    fun aiText(c: Context): String =
+        "Kamu analis performa dan baterai Android. Di bawah ini log dari aplikasi jholy2 di HP saya (vivo iQOO, OriginOS, Android 16). " +
+        "Pelajari kondisi HP saya, lalu jawab dalam bahasa Indonesia yang singkat dan konkret:\n" +
+        "1. Apa yang tampak salah atau tidak normal (service mati sendiri, izin kurang, health baterai, suhu, boros)?\n" +
+        "2. Aplikasi mana yang paling boros dan apa yang sebaiknya saya lakukan?\n" +
+        "3. Langkah pengaturan OriginOS/Android yang tepat, berurutan, untuk memperbaikinya.\n" +
+        "4. Kalau ada baris 'viz:' di peristiwa service, jelaskan apakah sinkron musik jalan.\n\n" + text(c)
 
     /** Simpan ke Download/JHOLY_LOGS/ (tanpa izin tambahan, lewat MediaStore). */
     fun saveDownload(c: Context, text: String): String {

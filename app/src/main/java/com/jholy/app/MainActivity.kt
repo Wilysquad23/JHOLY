@@ -3,6 +3,7 @@ package com.jholy.app
 import android.Manifest
 import android.app.Activity
 import android.app.ActivityManager
+import android.app.AlertDialog
 import android.app.NotificationManager
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -49,6 +50,21 @@ class MainActivity : Activity() {
     private lateinit var stBtn: Button
     private lateinit var stInfo: TextView
     private var syncing = false
+    private val pages = ArrayList<LinearLayout>()
+    private val navBtns = ArrayList<Button>()
+    private lateinit var navRow: LinearLayout
+    private lateinit var setupBox: LinearLayout
+    private lateinit var setupTag: TextView
+    private var lastSetupSig = ""
+    private lateinit var chartView: BatteryChart
+    private lateinit var chartInfo: TextView
+    private lateinit var micBtn: Button
+    private lateinit var boptBtn: Button
+    private lateinit var sysInfo: TextView
+    private lateinit var junkRes: TextView
+    private lateinit var junkDel: Button
+    private lateinit var apkDel: Button
+    private var junk: List<Junk.Hit> = emptyList()
     private var pendingLog = ""
     private val RC_LOG = 77
 
@@ -87,7 +103,7 @@ class MainActivity : Activity() {
     private val loop = object : Runnable {
         override fun run() {
             safe { refresh() }
-            if (ticks % 10 == 0) safe { loadUsage(); renderApps() }
+            if (ticks % 10 == 0) safe { loadUsage(); renderApps(); renderSetup(); renderChart() }
             ticks++
             h.postDelayed(this, 3000)
         }
@@ -104,8 +120,15 @@ class MainActivity : Activity() {
             v.setPadding(bars.left, bars.top, bars.right, bars.bottom); WindowInsetsCompat.CONSUMED
         }
         buildCat()
-        buildCrash(); buildNotif(); buildDevice(); buildMode(); buildHero(); buildCalibration(); buildHealth(); buildNet(); buildTyping(); buildSot()
-        buildTabs(); buildLog(); buildTest(); buildApk()
+        buildNav()
+        val root = content
+        content = pages[0]; buildSetup(); buildCrash(); buildHero(); buildSot(); buildNotif()
+        content = pages[1]; buildMode(); buildNet(); buildDevice()
+        content = pages[2]; buildHealth(); buildChart(); buildCalibration()
+        content = pages[3]; buildTabs()
+        content = pages[4]; buildLog(); buildTest(); buildTyping(); buildApk()
+        content = root
+        showPage(P.int(this, "page", 0).coerceIn(0, 4), false)
         if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
     }
@@ -116,7 +139,7 @@ class MainActivity : Activity() {
         val f = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(battReceiver, f, Context.RECEIVER_NOT_EXPORTED) else registerReceiver(battReceiver, f)
         safe {
-            loadUsage(); renderApps(); renderModes(); renderNets(); renderHistory()
+            loadUsage(); renderApps(); renderModes(); renderNets(); renderHistory(); renderSetup(); renderChart()
             permBtn.visibility = if (UsageStatsHelper.hasPermission(this)) View.GONE else View.VISIBLE
             btnWrite.visibility = if (ModeManager.canWrite(this)) View.GONE else View.VISIBLE
             renderStorage()
@@ -132,7 +155,7 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, res: IntArray) {
         super.onRequestPermissionsResult(code, perms, res)
-        refreshNotifUi(); ensureService()
+        refreshNotifUi(); ensureService(); safe { renderSetup() }
     }
 
     override fun onActivityResult(req: Int, res: Int, data: Intent?) {
@@ -160,6 +183,118 @@ class MainActivity : Activity() {
         val tag = u.pill(""); top.addView(tag); c.addView(top)
         c.addView(u.tv(title, 22f, Color_WHITE, true)); c.addView(u.tv(desc, 12f, u.grey))
         return Pair(c, tag)
+    }
+
+    // ---------- Navigasi 5 halaman ----------
+    private fun buildNav() {
+        val names = arrayOf("Beranda", "Hemat", "Baterai", "Aplikasi", "Log")
+        navRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; background = u.rr(u.card, 22, u.line); setPadding(u.dp(4), u.dp(4), u.dp(4), u.dp(4))
+        }
+        for (i in names.indices) {
+            val b = Button(this).apply {
+                text = names[i]; isAllCaps = false; textSize = 12f; setTextColor(Color_WHITE)
+                minHeight = 0; minimumHeight = 0; setPadding(0, 0, 0, 0)
+                setOnClickListener { showPage(i, true) }
+            }
+            navBtns.add(b); navRow.addView(b, LinearLayout.LayoutParams(0, u.dp(42), 1f))
+            pages.add(LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE })
+        }
+        content.addView(navRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = u.dp(12) })
+        for (p in pages) content.addView(p)
+    }
+
+    private fun showPage(i: Int, jump: Boolean) {
+        for (k in pages.indices) pages[k].visibility = if (k == i) View.VISIBLE else View.GONE
+        for (k in navBtns.indices) navBtns[k].background = if (k == i) u.rr(u.blue, 17) else u.rr(u.card, 17)
+        P.putInt(this, "page", i)
+        if (jump) scroll.post { scroll.scrollTo(0, maxOf(navRow.top - u.dp(8), 0)) }
+    }
+
+    // ---------- Pemeriksaan Setup ----------
+    private fun buildSetup() {
+        val (c, tag) = ensure(content, "PEMERIKSAAN SETUP", "Agar Penghemat Jalan Terus",
+            "Satu ketukan memperbaiki tiap item yang belum siap. Inilah penyebab utama penghemat mati sendiri di OriginOS.")
+        setupTag = tag
+        setupBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        c.addView(setupBox)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun serviceAlive(): Boolean = try {
+        val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        am.getRunningServices(100).any { it.service.className == BatteryMonitorService::class.java.name }
+    } catch (e: Exception) { false }
+
+    private fun item(t: String, ok: Boolean, fix: () -> Unit) = Triple(t, ok, fix)
+
+    private fun renderSetup() {
+        val notifOk = (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).areNotificationsEnabled()
+        val svcOn = P.bool(this, "notifOn", true)
+        val items = listOf(
+            item("Izin notifikasi", notifOk) { askNotif() },
+            item("Service pemantau hidup", !svcOn || serviceAlive()) { startMonitor() },
+            item("Bebas optimasi baterai", (getSystemService(Context.POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(packageName)) {
+                open(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + packageName)))
+            },
+            item("Akses penggunaan (SOT per aplikasi)", UsageStatsHelper.hasPermission(this)) { open(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) },
+            item("Ubah kecerahan (Mode Hemat)", ModeManager.canWrite(this)) {
+                open(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + packageName)))
+            },
+            item("Mikrofon (sinkron musik, tidak merekam)", checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 2)
+            },
+            item("Akses semua file (Pembersih)", LogHelper.hasAllFiles()) { askAllFiles() }
+        )
+        val secure = ModeManager.hasSecure(this)
+        val sig = items.joinToString("") { if (it.second) "1" else "0" } + (if (secure) "1" else "0")
+        if (sig == lastSetupSig) return
+        lastSetupSig = sig
+        setupBox.removeAllViews()
+        for ((label, ok, fix) in items) setupBox.addView(setupRow(label, ok, fix))
+        setupBox.addView(setupRow("Kontrol Penghemat sistem (opsional)", secure) {
+            toast("Jalankan dari komputer: adb shell pm grant com.jholy2.app android.permission.WRITE_SECURE_SETTINGS")
+        })
+        val missing = items.count { !it.second }
+        setupTag.text = if (missing == 0) "Siap" else "" + missing + " perlu diperbaiki"
+        setupTag.setTextColor(if (missing == 0) u.green else u.orange)
+    }
+
+    private fun setupRow(label: String, ok: Boolean, fix: () -> Unit): LinearLayout {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
+            setPadding(u.dp(12), u.dp(8), u.dp(12), u.dp(8)); background = u.rr(u.inC, 14)
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = u.dp(6) }
+        }
+        row.addView(u.tv((if (ok) "\u2705 " else "\u26A0\uFE0F ") + label, 13f, if (ok) Color_WHITE else u.orange), LinearLayout.LayoutParams(0, -2, 1f))
+        if (!ok) {
+            val b = Button(this).apply {
+                text = "Perbaiki"; isAllCaps = false; setTextColor(Color_WHITE); minHeight = 0; minimumHeight = 0
+                background = u.rr(u.blue, 12); setOnClickListener { fix() }
+            }
+            row.addView(b, LinearLayout.LayoutParams(-2, u.dp(36)))
+        }
+        return row
+    }
+
+    // ---------- Grafik 24 jam ----------
+    private fun buildChart() {
+        val (c, tag) = ensure(content, "GRAFIK 24 JAM", "Riwayat Baterai",
+            "Dicatat tiap 5 menit selama pemantau aktif. Garis hijau = sedang mengisi.")
+        tag.text = "24 jam"; tag.setTextColor(u.blue)
+        chartView = BatteryChart(this)
+        c.addView(chartView, LinearLayout.LayoutParams(-1, u.dp(200)).apply { topMargin = u.dp(8) })
+        chartInfo = u.tv("", 12f, u.grey); c.addView(chartInfo)
+    }
+
+    private fun renderChart() {
+        val d = Samples.load(this)
+        chartView.setData(d)
+        val dr = Samples.drainPerHour(d)
+        val pct = info?.percent ?: -1
+        chartInfo.text = if (dr < 0f) "Belum cukup data untuk menghitung laju pemakaian." else
+            String.format(Locale.US, "Rata-rata pemakaian %.1f%% per jam saat tidak mengisi.", dr) +
+            (if (dr > 0.1f && pct > 0) "\nPerkiraan habis dalam " + Est.fmt((pct / dr * 60f).toInt()) + " bila pola ini berlanjut." else "")
     }
 
     // ---------- Header kucing ----------
@@ -198,6 +333,16 @@ class MainActivity : Activity() {
         c.addView(u.btn("Bagikan / Upload Log", false) {
             try { LogHelper.share(this, "Log jholy2", LogHelper.text(this)) } catch (e: Exception) { toast("Gagal membagikan: " + e.message) }
         })
+        c.addView(u.btn("Analisis dengan AI (Claude / ChatGPT / Gemini)") {
+            try {
+                val t = LogHelper.aiText(this)
+                (getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+                    .setPrimaryClip(android.content.ClipData.newPlainText("jholy2-ai", t))
+                toast("Disalin juga ke clipboard. Pilih aplikasi AI, atau tempel manual.")
+                LogHelper.share(this, "Analisis HP jholy2", t)
+            } catch (e: Exception) { Crash.record(this, e); toast("Gagal: " + e.message) }
+        })
+        c.addView(u.tv("Log berisi model HP, RAM, status izin, daftar aplikasi teratas, dan peristiwa service. Tidak ada isi pesan, kontak, atau foto.", 11f, u.grey))
         c.addView(u.tv("Laporan Bug", 15f, Color_WHITE, true).apply { setPadding(0, u.dp(14), 0, u.dp(4)) })
         c.addView(u.tv("Centang yang tidak berfungsi:", 12f, u.grey))
         val issues = arrayOf("Penghemat mati sendiri", "Toggle Mode Hemat tidak sinkron", "Pembersih Storage 0 KB / tidak ada akses",
@@ -250,6 +395,15 @@ class MainActivity : Activity() {
             if (P.bool(this, "notifOn", true)) startMonitor()
         }
         c.addView(jd.first)
+        micBtn = u.btn("Izinkan Sinkron Musik (mikrofon)") {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 2)
+        }
+        c.addView(micBtn)
+        c.addView(u.tv("Izin mikrofon hanya dipakai untuk membaca dentuman bass dari output musik (Visualizer). Suara tidak direkam atau disimpan.", 11f, u.grey))
+        boptBtn = u.btn("Bebaskan dari Optimasi Baterai (anti mati sendiri)") {
+            open(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + packageName)))
+        }
+        c.addView(boptBtn)
         nWarn = u.btn("Izinkan Notifikasi") { askNotif() }; c.addView(nWarn)
         c.addView(u.tv("Tombol di notifikasi: Mode Hemat ON/OFF, Buka, dan Matikan. Android 14+ mengizinkan notifikasi digeser; jholy2 memunculkannya lagi otomatis. Pemantau juga menyala sendiri setelah HP restart.", 11f, u.grey))
     }
@@ -269,6 +423,9 @@ class MainActivity : Activity() {
         nTag.setTextColor(if (on && allowed) u.green else if (on) u.orange else u.grey)
         nSub.text = if (!on) "Mati" else if (!allowed) "Aktif, tetapi izin notifikasi diblokir" else "Tampil realtime"
         nWarn.visibility = if (on && !allowed) View.VISIBLE else View.GONE
+        micBtn.visibility = if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) View.GONE else View.VISIBLE
+        val ign = (getSystemService(Context.POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(packageName)
+        boptBtn.visibility = if (ign) View.GONE else View.VISIBLE
     }
 
     private fun askNotif() {
@@ -317,6 +474,7 @@ class MainActivity : Activity() {
         val b = u.btn("Otomatis", false) { P.putBool(this, "auto", true); renderModes(); refresh() }
         u.pair(c, a, b)
         modesBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }; c.addView(modesBox)
+        sysInfo = u.tv("", 12f, u.grey); c.addView(sysInfo)
         modeEst = u.tv("", 14f); c.addView(modeEst)
         modeMsg = u.tv("", 12f, u.orange); c.addView(modeMsg)
         btnWrite = u.btn("Izinkan Ubah Kecerahan (diperlukan)") {
@@ -685,6 +843,10 @@ class MainActivity : Activity() {
         })
         stBtn = u.btn("Izinkan Akses Storage (All Files Access)") { askAllFiles() }; cc.addView(stBtn)
         stInfo = u.tv("", 12f, u.grey); stInfo.setPadding(0, u.dp(8), 0, 0); cc.addView(stInfo)
+        cc.addView(u.btn("Pindai File Sampah") { scanJunk() })
+        junkRes = u.tv("", 12f, Color_WHITE); junkRes.setPadding(0, u.dp(8), 0, 0); cc.addView(junkRes)
+        junkDel = u.btn("Hapus File Sampah") { confirmDelete(false) }; junkDel.visibility = View.GONE; cc.addView(junkDel)
+        apkDel = u.btn("Hapus APK Installer di Download", false) { confirmDelete(true) }; apkDel.visibility = View.GONE; cc.addView(apkDel)
         cc.addView(u.btn("Buka Penyimpanan Sistem", false) { open(Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)) })
         cc.addView(u.btn("Buka Optimasi Baterai Sistem", false) { open(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) })
         reviewBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }; cc.addView(reviewBox)
@@ -709,11 +871,52 @@ class MainActivity : Activity() {
             (total - free) / gb, total / gb, free / gb, if (ok) "AKTIF" else "BELUM diizinkan")
     }
 
+    private fun scanJunk() {
+        if (!LogHelper.hasAllFiles()) { toast("Aktifkan dulu: Izinkan Akses Storage (All Files Access)"); return }
+        junkRes.text = "Memindai..."
+        Thread {
+            val r = try { Junk.scan() } catch (e: Exception) { Crash.record(this, e); emptyList() }
+            runOnUiThread { junk = r; showJunk() }
+        }.start()
+    }
+
+    private fun showJunk() {
+        val sb = StringBuilder()
+        var other = 0L; var apk = 0L
+        for (cat in 0..4) {
+            val l = junk.filter { it.cat == cat }
+            val sz = l.sumOf { it.size }
+            sb.append("\u2022 " + Junk.NAMES[cat] + ": " + l.size + " file, " + Junk.mb(sz) + "\n")
+            if (cat == Junk.C_APK) apk = sz else other += sz
+        }
+        junkRes.text = sb.toString().trimEnd()
+        junkDel.text = "Hapus File Sampah (" + Junk.mb(other) + ")"
+        junkDel.visibility = if (other > 0L) View.VISIBLE else View.GONE
+        apkDel.text = "Hapus APK Installer di Download (" + Junk.mb(apk) + ")"
+        apkDel.visibility = if (apk > 0L) View.VISIBLE else View.GONE
+    }
+
+    private fun confirmDelete(apk: Boolean) {
+        val l = junk.filter { (it.cat == Junk.C_APK) == apk }
+        if (l.isEmpty()) return
+        AlertDialog.Builder(this)
+            .setTitle("Hapus " + l.size + " file?")
+            .setMessage("Total " + Junk.mb(l.sumOf { it.size }) + ". File yang dihapus tidak bisa dikembalikan.")
+            .setPositiveButton("Hapus") { _, _ ->
+                Thread {
+                    val freed = Junk.delete(l)
+                    runOnUiThread { toast("Selesai, " + Junk.mb(freed) + " dibebaskan."); scanJunk() }
+                }.start()
+            }
+            .setNegativeButton("Batal", null)
+            .show()
+    }
+
     private fun selTab(i: Int) {
         scanPanel.visibility = if (i == 1) View.GONE else View.VISIBLE
         cleanPanel.visibility = if (i == 1) View.VISIBLE else View.GONE
         tabBtns.forEachIndexed { k, b -> b.background = if (k == i) u.rr(u.blue, 17) else u.rr(u.card, 17) }
-        if (i == 2) scroll.post { scroll.smoothScrollTo(0, modeCard.top) }
+        if (i == 2) showPage(1, true)
     }
 
     private fun share(a: AppUse): Float = a.ms * 100f / sotMs.coerceAtLeast(1L)
@@ -854,6 +1057,8 @@ class MainActivity : Activity() {
         modeStatus.text = if (on) "ON \u2014 Hemat aktif" else "OFF \u2014 Hemat mati"
         if (modeSw.isChecked != on) { syncing = true; modeSw.isChecked = on; syncing = false }
         catTv.text = catStatus(on)
+        sysInfo.text = "Penghemat Baterai sistem: " + (if (ModeManager.sysSaverOn(this)) "ON" else "OFF") +
+            (if (ModeManager.hasSecure(this)) " \u2022 ikut tombol ini" else " \u2022 belum bisa diatur dari sini (butuh izin khusus, lihat README)")
         sDesc.text = "Dihitung dari sisa baterai $pct%, total boros " + Math.round(100f - limShare) + "%, dan mode " + Cfg.modeNames[mode] + "."
         sUsed.text = Est.fmt(e.used); sRem.text = Est.fmt(e.rem); sTot.text = Est.fmt(e.total)
         val up = if (e.total > 0) e.used * 100 / e.total else 0

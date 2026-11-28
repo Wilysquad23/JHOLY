@@ -1,5 +1,6 @@
 package com.jholy.app
 
+import android.Manifest
 import android.app.AlarmManager
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -9,7 +10,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.content.pm.PackageManager
 import android.media.AudioManager
+import android.media.audiofx.Visualizer
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -37,6 +40,13 @@ class BatteryMonitorService : Service() {
     private var cur: BatteryInfo? = null
     private var jedukShown = false
     private var step = 0
+    private var viz: Visualizer? = null
+    private var vizOk = false
+    private var vizTried = false
+    private var musicNow = false
+    private var avgBass = 0f
+    private var lastBeatAt = 0L
+    private var lastDraw = 0L
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context?, i: Intent?) {
@@ -84,18 +94,72 @@ class BatteryMonitorService : Service() {
         } catch (e: Exception) { Crash.record(this, e) }
     }
 
+    private fun draw() {
+        if (cur == null) cur = ChargingHelper.read(this)
+        jedukShown = true
+        step++
+        lastDraw = SystemClock.elapsedRealtime()
+        nm().notify(NotificationHelper.ID, NotificationHelper.buildJeduk(this, cur, step))
+    }
+
+    /** Sinkron ke lagu: deteksi dentuman bass (43-170 Hz) dari output audio. Maksimal ~4 update per detik. */
+    private fun onFft(fft: ByteArray) {
+        try {
+            if (!musicNow || fft.size < 12) return
+            var e = 0f
+            for (k in 1..4) {
+                val re = fft[2 * k].toInt(); val im = fft[2 * k + 1].toInt()
+                e += Math.sqrt((re * re + im * im).toDouble()).toFloat()
+            }
+            avgBass = if (avgBass == 0f) e else avgBass * 0.92f + e * 0.08f
+            val now = SystemClock.elapsedRealtime()
+            if (e > avgBass * 1.25f && e > 12f && now - lastBeatAt > 220) { lastBeatAt = now; draw() }
+        } catch (ex: Exception) { Crash.record(this, ex) }
+    }
+
+    private fun startViz() {
+        if (viz != null || vizTried) return
+        vizTried = true
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            Dbg.add(this, "viz: izin mikrofon belum diberikan, pakai ketukan tetap 280 ms"); return
+        }
+        try {
+            val v = Visualizer(0)
+            v.setEnabled(false)
+            v.setCaptureSize(Visualizer.getCaptureSizeRange()[1])
+            v.setDataCaptureListener(object : Visualizer.OnDataCaptureListener {
+                override fun onWaveFormDataCapture(vis: Visualizer?, waveform: ByteArray?, samplingRate: Int) {}
+                override fun onFftDataCapture(vis: Visualizer?, fft: ByteArray?, samplingRate: Int) { if (fft != null) onFft(fft) }
+            }, Visualizer.getMaxCaptureRate(), false, true)
+            v.setEnabled(true)
+            viz = v; vizOk = true
+            Dbg.add(this, "viz: aktif, jeduk ikut bass lagu")
+        } catch (e: Exception) {
+            viz = null; vizOk = false
+            Dbg.add(this, "viz: gagal (" + e.javaClass.simpleName + ": " + e.message + "), pakai ketukan tetap 280 ms")
+        }
+    }
+
+    private fun stopViz() {
+        try { viz?.setEnabled(false); viz?.release() } catch (_: Exception) {}
+        viz = null; vizOk = false; vizTried = false; avgBass = 0f
+    }
+
     private val beat = object : Runnable {
         override fun run() {
             try {
                 val on = jedukOn() && P.bool(this@BatteryMonitorService, "notifOn", true)
-                if (on && musicOn()) {
-                    if (cur == null) cur = ChargingHelper.read(this@BatteryMonitorService)
-                    jedukShown = true
-                    step++
-                    nm().notify(NotificationHelper.ID, NotificationHelper.buildJeduk(this@BatteryMonitorService, cur, step))
-                    h.postDelayed(this, 280)
+                val music = on && musicOn()
+                musicNow = music
+                if (music) {
+                    startViz()
+                    if (!vizOk) { draw(); h.postDelayed(this, 280); return }
+                    val now = SystemClock.elapsedRealtime()
+                    if (!jedukShown || now - lastDraw > 1500) draw()
+                    h.postDelayed(this, 400)
                     return
                 }
+                stopViz()
                 if (jedukShown) { jedukShown = false; update(true) }
                 if (on) h.postDelayed(this, 2000)
             } catch (e: Exception) {
@@ -129,7 +193,7 @@ class BatteryMonitorService : Service() {
         Dbg.add(this, "service start act=" + act + " flags=" + flags)
         if (act == ACT_STOP) {
             P.putBool(this, "notifOn", false)
-            h.removeCallbacksAndMessages(null)
+            h.removeCallbacksAndMessages(null); stopViz()
             stopForeground(STOP_FOREGROUND_REMOVE); stopSelf()
             return START_NOT_STICKY
         }
@@ -169,7 +233,7 @@ class BatteryMonitorService : Service() {
     }
 
     override fun onDestroy() {
-        h.removeCallbacksAndMessages(null)
+        h.removeCallbacksAndMessages(null); stopViz()
         if (registered) { try { unregisterReceiver(receiver) } catch (_: Exception) {}; registered = false }
         Dbg.add(this, "service onDestroy notifOn=" + P.bool(this, "notifOn", true))
         scheduleRestart(5000L)

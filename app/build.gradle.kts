@@ -9,8 +9,8 @@ android {
         applicationId = "com.jholy2.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 9
-        versionName = "2.6.5"
+        versionCode = 12
+        versionName = "3.0.0"
     }
     buildTypes { release { isMinifyEnabled = false } }
     compileOptions {
