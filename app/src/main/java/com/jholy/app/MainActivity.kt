@@ -126,6 +126,8 @@ class MainActivity : Activity() {
         refreshNotifUi(); ensureService()
     }
 
+    private fun modeLabel(): String = Cfg.modeNames[P.int(this, "mode", 0).coerceIn(0, 2)] + (if (P.bool(this, "auto", false)) " \u2022 otomatis" else "")
+
     private fun safe(f: () -> Unit) { try { f() } catch (e: Exception) { Crash.record(this, e) } }
 
     private val Color_WHITE = android.graphics.Color.WHITE
@@ -221,7 +223,7 @@ class MainActivity : Activity() {
         val (c, tag) = ensure(content, "MODE HEMAT \u2022 KARTU UTAMA", "Mode Hemat", "OFF / Manual / Otomatis \u2014 pindah mode tidak mereset hasil scan.")
         modeCard = c; modeTag = tag
         val on = P.bool(this, "modeOn", false)
-        val sw = u.sw(Cfg.modeNames[P.int(this, "mode", 0)], "Kamu yang memilih mode.", on) { v ->
+        val sw = u.sw("Mode Hemat", modeLabel(), on) { v ->
             P.putBool(this, "modeOn", v); modeMsg.text = ModeManager.apply(this, v, P.int(this, "mode", 0)); renderModes(); refresh()
         }
         modeSub = sw.second; c.addView(sw.first)
@@ -242,7 +244,7 @@ class MainActivity : Activity() {
     private fun renderModes() {
         val on = P.bool(this, "modeOn", false); val auto = P.bool(this, "auto", false); val cur = P.int(this, "mode", 0)
         modeTag.text = if (auto) "Otomatis" else "Manual"
-        modeSub.text = Cfg.modeNames[cur]
+        modeSub.text = modeLabel()
         modeStatus.text = if (on) "ON \u2014 Hemat aktif" else "OFF \u2014 Hemat mati"
         modesBox.removeAllViews()
         for (i in 0..2) {
@@ -387,7 +389,7 @@ class MainActivity : Activity() {
         hist.forEachIndexed { i, v ->
             val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL }
             col.addView(u.tv("" + v + "%", 11f, u.blue, true))
-            col.addView(View(this).apply { background = u.rr(u.blue, 8); layoutParams = LinearLayout.LayoutParams(u.dp(28), u.dp(((v - 80).coerceIn(2, 20)) * 5)).apply { topMargin = u.dp(4) } })
+            col.addView(View(this).apply { background = u.rr(u.blue, 8); layoutParams = LinearLayout.LayoutParams(u.dp(28), u.dp(((v - 50).coerceIn(4, 50)) * 2)).apply { topMargin = u.dp(4) } })
             col.addView(u.tv("Bln " + (i + 1), 10f, u.grey))
             chart.addView(col, LinearLayout.LayoutParams(0, -1, 1f))
         }
@@ -719,7 +721,7 @@ class MainActivity : Activity() {
         c.addView(u.tv("Rumus Asli", 15f, Color_WHITE, true).apply { setPadding(0, u.dp(10), 0, u.dp(4)) })
         c.addView(u.tv("\u2022 SOT = jumlah waktu layar aktif dari UsageStatsManager\n\u2022 Watt = Volt \u00D7 Ampere dari BatteryManager\n\u2022 Health = (Kapasitas Saat Ini / 6000) \u00D7 100%", 12f, u.grey))
         val f = u.box(content); f.addView(u.tv("\u25CF Privasi terjaga", 15f, u.green, true))
-        f.addView(u.tv("Semua data diproses di HP, tanpa internet. jholy2 v2.0.", 12f, u.grey))
+        f.addView(u.tv("Semua data diproses di HP, tanpa internet. jholy2 v2.1.", 12f, u.grey))
     }
 
     // ---------- refresh realtime ----------
@@ -743,7 +745,7 @@ class MainActivity : Activity() {
             tvChargeSub.text = if (i.charging) String.format(Locale.US, "%.2f V \u00D7 %d mA (daya sisi baterai)", i.voltV, i.currentMa) else "Colok charger untuk melihat watt realtime"
         }
         modeEst.text = "Estimasi sekarang " + Est.fmt(e.rem) + " dengan " + Cfg.modeNames[mode] + (if (on) "." else " (mode OFF).")
-        modeSub.text = Cfg.modeNames[mode]
+        modeSub.text = modeLabel()
         modeStatus.text = if (on) "ON \u2014 Hemat aktif" else "OFF \u2014 Hemat mati"
         sDesc.text = "Dihitung dari sisa baterai $pct%, total boros " + Math.round(100f - limShare) + "%, dan mode " + Cfg.modeNames[mode] + "."
         sUsed.text = Est.fmt(e.used); sRem.text = Est.fmt(e.rem); sTot.text = Est.fmt(e.total)

@@ -11,7 +11,7 @@ import android.os.Build
 import java.util.Locale
 
 object NotificationHelper {
-    const val CHANNEL = "jholy2_monitor"
+    const val CHANNEL = "jholy2_monitor_v2"
     const val ID = 1001
 
     fun title(i: BatteryInfo?): String =
@@ -39,8 +39,10 @@ object NotificationHelper {
 
     fun build(ctx: Context, info: BatteryInfo?): Notification {
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Pemantau Baterai jholy2", NotificationManager.IMPORTANCE_LOW).apply {
+        nm.deleteNotificationChannel("jholy2_monitor")
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Pemantau Baterai jholy2", NotificationManager.IMPORTANCE_DEFAULT).apply {
             setShowBadge(false); lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            setSound(null, null); enableVibration(false); enableLights(false)
         })
         val fl = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         val open = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java), fl)

@@ -1,7 +1,12 @@
-# jholy2 v2.0 - Pembersih & Detektor Boros Baterai
+# jholy2 v2.1 - Pembersih & Detektor Boros Baterai
 
 Aplikasi Android native (Kotlin) untuk **iQOO Z9 - OriginOS - Android 16** (bisa di Android 10 sampai 16).
 Preview web (simulasi): `docs/index.html`.
+
+## Baru di v2.1
+- Notifikasi pindah dari bagian "Senyap" ke bagian "Notifikasi" (tetap tanpa suara dan getar).
+- Baris Mode Hemat menampilkan judul tetap dan nama mode aktif di bawahnya.
+- Grafik health 6 bulan terlihat jelas untuk nilai di bawah 80%.
 
 ## Baru di v2.0
 - Nama aplikasi **jholy2** (applicationId `com.jholy2.app`, bisa dipasang berdampingan dengan v1).
