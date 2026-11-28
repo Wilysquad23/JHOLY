@@ -6,11 +6,11 @@ android {
     namespace = "com.jholy.app"
     compileSdk = 36
     defaultConfig {
-        applicationId = "com.jholy.app"
+        applicationId = "com.jholy2.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.6"
+        versionCode = 2
+        versionName = "2.0"
     }
     buildTypes { release { isMinifyEnabled = false } }
     compileOptions {

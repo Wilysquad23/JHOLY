@@ -3,6 +3,7 @@ package com.jholy.app
 import android.Manifest
 import android.app.Activity
 import android.app.ActivityManager
+import android.app.NotificationManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -43,6 +44,7 @@ class MainActivity : Activity() {
     private val TGT = "jholy hemat baterai iqoo z9 cepat awet"
 
     private lateinit var modeCard: LinearLayout
+    private lateinit var nTag: TextView; private lateinit var nSub: TextView; private lateinit var nWarn: Button
     private lateinit var modeTag: TextView; private lateinit var modeSub: TextView; private lateinit var modeStatus: TextView
     private lateinit var modesBox: LinearLayout; private lateinit var modeEst: TextView; private lateinit var modeMsg: TextView
     private lateinit var btnWrite: Button
@@ -72,11 +74,11 @@ class MainActivity : Activity() {
     private lateinit var tBadge: TextView; private lateinit var tProg: TextView; private lateinit var tBar: ProgressBar
     private lateinit var areasBox: LinearLayout; private lateinit var tGo: Button
 
-    private val battReceiver = object : BroadcastReceiver() { override fun onReceive(c: Context?, i: Intent?) { refresh() } }
+    private val battReceiver = object : BroadcastReceiver() { override fun onReceive(c: Context?, i: Intent?) { safe { refresh() } } }
     private val loop = object : Runnable {
         override fun run() {
-            refresh()
-            if (ticks % 10 == 0) { loadUsage(); renderApps() }
+            safe { refresh() }
+            if (ticks % 10 == 0) safe { loadUsage(); renderApps() }
             ticks++
             h.postDelayed(this, 3000)
         }
@@ -92,9 +94,9 @@ class MainActivity : Activity() {
             val bars = ins.getInsets(WindowInsetsCompat.Type.systemBars())
             v.setPadding(bars.left, bars.top, bars.right, bars.bottom); WindowInsetsCompat.CONSUMED
         }
-        content.addView(u.tv("JHOLY", 26f, Color_WHITE, true))
+        content.addView(u.tv("jholy2", 26f, Color_WHITE, true))
         content.addView(u.tv("Pembersih & Detektor Boros", 12f, u.grey))
-        buildDevice(); buildMode(); buildHero(); buildCalibration(); buildHealth(); buildNet(); buildTyping(); buildSot()
+        buildCrash(); buildNotif(); buildDevice(); buildMode(); buildHero(); buildCalibration(); buildHealth(); buildNet(); buildTyping(); buildSot()
         buildTabs(); buildTest(); buildApk()
         if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
@@ -105,8 +107,12 @@ class MainActivity : Activity() {
         ticks = 0; shownStep = -1
         val f = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(battReceiver, f, Context.RECEIVER_NOT_EXPORTED) else registerReceiver(battReceiver, f)
-        loadUsage(); renderApps(); renderModes(); renderNets(); renderHistory(); permBtn.visibility = if (UsageStatsHelper.hasPermission(this)) View.GONE else View.VISIBLE
-        btnWrite.visibility = if (ModeManager.canWrite(this)) View.GONE else View.VISIBLE
+        safe {
+            loadUsage(); renderApps(); renderModes(); renderNets(); renderHistory()
+            permBtn.visibility = if (UsageStatsHelper.hasPermission(this)) View.GONE else View.VISIBLE
+            btnWrite.visibility = if (ModeManager.canWrite(this)) View.GONE else View.VISIBLE
+        }
+        ensureService(); refreshNotifUi()
         h.post(loop)
     }
 
@@ -114,6 +120,13 @@ class MainActivity : Activity() {
         super.onPause(); h.removeCallbacks(loop)
         try { unregisterReceiver(battReceiver) } catch (_: Exception) {}
     }
+
+    override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, res: IntArray) {
+        super.onRequestPermissionsResult(code, perms, res)
+        refreshNotifUi(); ensureService()
+    }
+
+    private fun safe(f: () -> Unit) { try { f() } catch (e: Exception) { Crash.record(this, e) } }
 
     private val Color_WHITE = android.graphics.Color.WHITE
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
@@ -125,6 +138,59 @@ class MainActivity : Activity() {
         val tag = u.pill(""); top.addView(tag); c.addView(top)
         c.addView(u.tv(title, 22f, Color_WHITE, true)); c.addView(u.tv(desc, 12f, u.grey))
         return Pair(c, tag)
+    }
+
+    // ---------- 0. Laporan error + Notifikasi ----------
+    private fun buildCrash() {
+        val msg = P.str(this, "lastErr", "")
+        if (msg.isEmpty()) return
+        val c = u.box(content, android.graphics.Color.parseColor("#2A1414"), 14, 16, 12, u.red)
+        c.addView(u.tv("Laporan error terakhir", 15f, u.red, true))
+        c.addView(u.tv(msg.take(700), 11f, u.grey))
+        val cp = u.btn("Salin laporan") {
+            (getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+                .setPrimaryClip(android.content.ClipData.newPlainText("jholy2", msg))
+            toast("Disalin. Kirim ke Claude.")
+        }
+        val del = u.btn("Hapus", false) { P.putStr(this, "lastErr", ""); c.visibility = View.GONE }
+        u.pair(c, cp, del)
+    }
+
+    private fun buildNotif() {
+        val (c, tag) = ensure(content, "NOTIFIKASI PERSISTEN", "Notifikasi Selalu Tampil",
+            "Status baterai realtime di bilah notifikasi, lengkap dengan tombol cepat Mode Hemat.")
+        nTag = tag
+        val sw = u.sw("Tampilkan notifikasi", "", P.bool(this, "notifOn", true)) { v ->
+            P.putBool(this, "notifOn", v)
+            if (v) startMonitor() else stopMonitor()
+            refreshNotifUi()
+        }
+        nSub = sw.second; c.addView(sw.first)
+        nWarn = u.btn("Izinkan Notifikasi") { askNotif() }; c.addView(nWarn)
+        c.addView(u.tv("Tombol di notifikasi: Mode Hemat ON/OFF, Buka, dan Matikan. Android 14+ mengizinkan notifikasi digeser; jholy2 memunculkannya lagi otomatis. Pemantau juga menyala sendiri setelah HP restart.", 11f, u.grey))
+    }
+
+    private fun startMonitor() {
+        try { startForegroundService(Intent(this, BatteryMonitorService::class.java)) }
+        catch (e: Exception) { Crash.record(this, e); toast("Gagal menyalakan notifikasi: " + e.message) }
+    }
+    private fun stopMonitor() { stopService(Intent(this, BatteryMonitorService::class.java)) }
+    private fun ensureService() { if (P.bool(this, "notifOn", true)) startMonitor() }
+
+    private fun refreshNotifUi() {
+        val on = P.bool(this, "notifOn", true)
+        val allowed = (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).areNotificationsEnabled()
+        nTag.text = if (on && allowed) "Aktif" else if (on) "Diblokir" else "Mati"
+        nTag.setTextColor(if (on && allowed) u.green else if (on) u.orange else u.grey)
+        nSub.text = if (!on) "Mati" else if (!allowed) "Aktif, tetapi izin notifikasi diblokir" else "Tampil realtime"
+        nWarn.visibility = if (on && !allowed) View.VISIBLE else View.GONE
+    }
+
+    private fun askNotif() {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
+            shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS))
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+        else open(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
     }
 
     // ---------- 1. Perangkat ----------
@@ -653,7 +719,7 @@ class MainActivity : Activity() {
         c.addView(u.tv("Rumus Asli", 15f, Color_WHITE, true).apply { setPadding(0, u.dp(10), 0, u.dp(4)) })
         c.addView(u.tv("\u2022 SOT = jumlah waktu layar aktif dari UsageStatsManager\n\u2022 Watt = Volt \u00D7 Ampere dari BatteryManager\n\u2022 Health = (Kapasitas Saat Ini / 6000) \u00D7 100%", 12f, u.grey))
         val f = u.box(content); f.addView(u.tv("\u25CF Privasi terjaga", 15f, u.green, true))
-        f.addView(u.tv("Semua data diproses di HP, tanpa internet. JHOLY v1.6 Final.", 12f, u.grey))
+        f.addView(u.tv("Semua data diproses di HP, tanpa internet. jholy2 v2.0.", 12f, u.grey))
     }
 
     // ---------- refresh realtime ----------

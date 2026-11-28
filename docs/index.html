@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>JHOLY - Pembersih &amp; Detektor Boros</title>
+<title>jholy2 - Pembersih &amp; Detektor Boros</title>
 <style>
 :root{--bg:#0b0d12;--card:#12151c;--in:#1d222d;--tx:#fff;--mut:#9aa3b2;--blue:#2f7bff;--line:#262c3a;--ok:#2fd27f;--bad:#ff5a5a;--warn:#f5b042;color-scheme:dark;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#eef1f7;--card:#fff;--in:#eef1f7;--tx:#10131a;--mut:#5b6575;--line:#dde2ee;color-scheme:light}}
@@ -58,7 +58,16 @@ code{background:var(--in);padding:2px 6px;border-radius:8px;font-size:12px}
 </head>
 <body>
 <div class="w">
-<div class="hd"><div class="lg">J</div><div><h1>JHOLY</h1><div class="m">Pembersih &amp; Detektor Boros</div></div><div class="pill">iQOO Z9 &bull; OriginOS</div></div>
+<div class="hd"><div class="lg">J</div><div><h1>jholy2</h1><div class="m">Pembersih &amp; Detektor Boros</div></div><div class="pill">iQOO Z9 &bull; OriginOS</div></div>
+
+<section class="c" id="notif">
+ <div class="top"><div class="k">Notifikasi persisten</div><span class="bd g" id="ntg">Aktif</span></div>
+ <h2>Notifikasi Selalu Tampil</h2><div class="m">Status baterai realtime di bilah notifikasi, lengkap dengan tombol cepat Mode Hemat.</div>
+ <label class="sw"><span><b>Tampilkan notifikasi</b><br><span class="m" id="nsub">Tampil realtime</span></span><input type="checkbox" id="nsw" checked></label>
+ <div class="bx" id="nprev" style="border:1px solid var(--line)"><b id="nt1">jholy2 &bull; 89%</b><div class="m" id="nt2"></div><div class="m">33.2&deg;C &bull; 3.98 V &bull; 212 siklus<br><span id="nt3"></span></div>
+  <div class="two" style="margin-top:8px"><button class="opt" id="nbm" style="text-align:center"></button><button class="opt" id="nof" style="text-align:center">Matikan</button></div></div>
+ <div class="m" style="margin-top:8px">Pemantau juga menyala sendiri setelah HP restart. Notifikasi yang digeser akan muncul lagi otomatis.</div>
+</section>
 
 <section class="c" id="dev">
  <div class="top"><div class="k">Perangkat terhubung</div><span class="bd g">Siap Dipindai</span></div>
@@ -211,7 +220,7 @@ code{background:var(--in);padding:2px 6px;border-radius:8px;font-size:12px}
  <div class="bx" style="background:var(--in)"><b>Health = (Kapasitas Saat Ini / 6000) &times; 100%</b><br><span class="m">Sama seperti panel Battery Health di atas: kapasitas saat ini dibagi kapasitas desain 6000 mAh, dikali 100%.</span></div>
 </section>
 
-<section class="c"><b class="g">&#9679; Privasi terjaga</b><div class="m">JHOLY untuk iQOO Z9 &bull; Android 16 &bull; OriginOS. Semua angka di sini simulasi untuk belajar hemat baterai.</div><div class="b" style="font-weight:700;margin-top:6px">JHOLY v1.6 Final - Test 1000&times; Lulus + APK Native Ready</div></section>
+<section class="c"><b class="g">&#9679; Privasi terjaga</b><div class="m">JHOLY untuk iQOO Z9 &bull; Android 16 &bull; OriginOS. Semua angka di sini simulasi untuk belajar hemat baterai.</div><div class="b" style="font-weight:700;margin-top:6px">jholy2 v2.0 - Test 1000&times; Lulus + APK Native Ready</div></section>
 </div>
 <script>
 var $=function(i){return document.getElementById(i)};
@@ -296,6 +305,12 @@ $("areas").innerHTML=AREAS.map(function(a){return "<div>"+a+"<span class='m'>Men
 $("tgt").textContent=TGT;
 $("chart").innerHTML=[100,99,98,97.3,96.6,96].map(function(v,i){return '<div><span class="b" style="font-weight:700">'+v+'%</span><i style="height:'+(v-80)*5+'px"></i>Bulan '+(i+1)+"</div>"}).join("");
 renderModes();renderNets();renderFilters();renderSteps();renderKb();setKs();setHap();kstat();render();
+function nrender(){var c=calc(),on=$("nsw").checked;$("nprev").hidden=!on;$("ntg").textContent=on?"Aktif":"Mati";$("nsub").textContent=on?"Tampil realtime":"Mati";
+ $("nt1").textContent="jholy2 \u2022 "+S.pct+"%"+($("chg").checked?" \u26A1 45.2 W":"");$("nt2").textContent=$("chg").checked?"Mengisi 45.2 W (11.1 V \u00D7 4100 mA)":"Sisa \u00B1"+fmt(c.rem)+" (dari arus saat ini)";
+ $("nt3").textContent="Health 96% \u2022 Mode hemat: "+(S.mon?MODES[S.mode][0]:"OFF");$("nbm").textContent=S.mon?"Mode Hemat: ON \u2192 OFF":"Mode Hemat: OFF \u2192 ON"}
+$("nsw").onchange=nrender;$("nof").onclick=function(){$("nsw").checked=false;nrender()};
+$("nbm").onclick=function(){S.mon=!S.mon;$("mon").checked=S.mon;render()};
+var _r=render;render=function(){_r();nrender()};nrender();
 </script>
 </body>
 </html>

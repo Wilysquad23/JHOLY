@@ -21,6 +21,16 @@ object P {
     fun limited(c: Context): MutableSet<String> = HashSet(sp(c).getStringSet("lim", emptySet()) ?: emptySet())
     fun putLimited(c: Context, s: Set<String>) { sp(c).edit().putStringSet("lim", HashSet(s)).apply() }
     fun keys(c: Context): Set<String> = sp(c).all.keys
+    fun str(c: Context, k: String, d: String): String = sp(c).getString(k, d) ?: d
+    fun putStr(c: Context, k: String, v: String) { sp(c).edit().putString(k, v).apply() }
+    fun putStrNow(c: Context, k: String, v: String) { sp(c).edit().putString(k, v).commit() }
+}
+
+object Crash {
+    fun text(e: Throwable): String = e.javaClass.name + ": " + e.message + "\n" +
+        e.stackTrace.take(10).joinToString("\n") { "  at " + it }
+    fun record(c: Context, e: Throwable) { P.putStr(c, "lastErr", text(e)) }
+    fun recordNow(c: Context, e: Throwable) { P.putStrNow(c, "lastErr", text(e)) }
 }
 
 object Cfg {
