@@ -26,6 +26,16 @@ object P {
     fun putStrNow(c: Context, k: String, v: String) { sp(c).edit().putString(k, v).commit() }
 }
 
+object Dbg {
+    fun add(c: Context, msg: String) {
+        try {
+            val t = SimpleDateFormat("dd/MM HH:mm:ss", Locale.US).format(Date())
+            val n = P.str(c, "dbg", "") + t + " " + msg + "\n"
+            P.putStr(c, "dbg", if (n.length > 6000) n.takeLast(6000) else n)
+        } catch (_: Exception) {}
+    }
+}
+
 object Crash {
     fun text(e: Throwable): String = e.javaClass.name + ": " + e.message + "\n" +
         e.stackTrace.take(10).joinToString("\n") { "  at " + it }
@@ -34,6 +44,7 @@ object Crash {
 }
 
 object Cfg {
+    const val VERSION = "2.6.5"
     const val BASE_SOT = 322
     val modeNames = arrayOf("Hemat Normal", "Hemat Ekstra", "Ultra Hemat")
     val modeBonus = intArrayOf(0, 160, 310)

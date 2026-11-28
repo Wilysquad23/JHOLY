@@ -1,20 +1,22 @@
-plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
 android {
-    namespace = "com.jholy.jholy2"
-    compileSdk = 34
-    defaultConfig { applicationId = "com.jholy.jholy2"; minSdk = 26; targetSdk = 34; versionCode = 12; versionName = "2.6.4" }
+    namespace = "com.jholy.app"
+    compileSdk = 36
+    defaultConfig {
+        applicationId = "com.jholy2.app"
+        minSdk = 29
+        targetSdk = 36
+        versionCode = 9
+        versionName = "2.6.5"
+    }
     buildTypes { release { isMinifyEnabled = false } }
-    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
     kotlinOptions { jvmTarget = "17" }
-    buildFeatures { compose = true }
-    composeOptions { kotlinCompilerExtensionVersion = "1.5.4" }
 }
-dependencies {
-    implementation("androidx.core:core-ktx:1.12.0")
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.7.0")
-    implementation("androidx.activity:activity-compose:1.8.2")
-    implementation("androidx.datastore:datastore-preferences:1.0.0")
-    implementation("androidx.work:work-runtime-ktx:2.9.0")
-    implementation("androidx.compose.ui:ui:1.6.0")
-    implementation("androidx.compose.material3:material3:1.2.0")
-}
+dependencies { implementation("androidx.core:core-ktx:1.15.0") }

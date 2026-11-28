@@ -23,7 +23,7 @@ class Ui(val c: Context) {
         text = t; textSize = size; setTextColor(color); if (bold) setTypeface(typeface, Typeface.BOLD)
     }
 
-    fun box(parent: LinearLayout?, color: Int = card, pad: Int = 16, r: Int = 20, top: Int = 12, stroke: Int = line): LinearLayout =
+    fun box(parent: LinearLayout?, color: Int = card, pad: Int = 16, r: Int = 24, top: Int = 12, stroke: Int = line): LinearLayout =
         LinearLayout(c).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(pad), dp(pad), dp(pad), dp(pad))

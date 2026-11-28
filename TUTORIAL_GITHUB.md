@@ -1,4 +1,4 @@
-# Tutorial GitHub - jholy2 v2.0 (tanpa Termux)
+# Tutorial GitHub - jholy2 v2.6.5 (tanpa Termux)
 
 ## A. Update repo yang sudah ada (repo JHOLY dari v1)
 1. Buka github.com/USERNAME/JHOLY, tekan **Code > Codespaces > Create codespace on main** (atau buka codespace lama).
@@ -9,7 +9,8 @@ unzip -o jholy2.zip
 cp -r jholy2/. .
 rm -rf jholy2 jholy2.zip
 git add -A
-git commit -m "jholy2 v2.0"
+git commit -m "jholy2 v2.6.5"
+git pull --rebase origin main
 git push
 ```
 4. Kalau `unzip: command not found`: `sudo apt-get install -y unzip`, lalu ulangi.
