@@ -1,7 +1,20 @@
-# jholy2 v2.1 - Pembersih & Detektor Boros Baterai
+# jholy2 v2.6 - Pembersih & Detektor Boros Baterai
 
-Aplikasi Android native (Kotlin) untuk **iQOO Z9 - OriginOS - Android 16** (bisa di Android 10 sampai 16).
-Preview web (simulasi): `docs/index.html`.
+Aplikasi Android native (Kotlin) untuk iQOO Z9 - OriginOS - Android 16 (bisa di Android 10 sampai 16). Preview web (simulasi): `docs/index.html`.
+
+## Baru di v2.6
+- Reskin kucing lucu: header pastel pink, maskot kucing oranye-putih, icon app kucing
+- Notifikasi jeduk-jeduk saat musik: bar naik-turun, warna ganti merah-kuning-hijau-biru, tulisan DUG! / jeduk, update tiap 280ms
+- Toggle Mode Jeduk di app, kalau musik mati notifikasi balik diam
+
+## Baru di v2.5
+- Notifikasi anti kelap-kelip: skip kalau teks sama, setOnlyAlertOnce, sisa dibulatkan 5 menit
+
+## Baru di v2.4
+- Log bisa disimpan dimana saja: File Picker / Download/JHOLY_LOGS/ / Share
+
+## Baru di v2.3
+- Penghemat START_STICKY + restart, toggle 1 sumber DataStore, storage All Files
 
 ## Baru di v2.1
 - Notifikasi pindah dari bagian "Senyap" ke bagian "Notifikasi" (tetap tanpa suara dan getar).
@@ -9,39 +22,18 @@ Preview web (simulasi): `docs/index.html`.
 - Grafik health 6 bulan terlihat jelas untuk nilai di bawah 80%.
 
 ## Baru di v2.0
-- Nama aplikasi **jholy2** (applicationId `com.jholy2.app`, bisa dipasang berdampingan dengan v1).
-- **Notifikasi persisten dengan saklar** di dalam aplikasi, plus tiga tombol di notifikasi: **Mode Hemat ON/OFF**, **Buka**, **Matikan**.
+- Nama aplikasi jholy2 (applicationId `com.jholy.jholy2`, bisa dipasang berdampingan dengan v1).
+- Notifikasi persisten dengan saklar di dalam aplikasi, plus tiga tombol di notifikasi: Mode Hemat ON/OFF, Buka, Matikan.
 - Notifikasi muncul lagi otomatis kalau digeser (Android 14+ mengizinkan notifikasi ini digeser).
 - Pemantau menyala sendiri setelah HP restart atau setelah aplikasi diperbarui (selama saklar ON).
 - Ikon aplikasi baru.
-- **Laporan error di dalam aplikasi**: kalau ada crash atau error, kartu merah muncul di bagian atas dengan tombol **Salin laporan**.
+- Laporan error di dalam aplikasi: kalau ada crash atau error, kartu merah muncul di bagian atas dengan tombol Salin laporan.
 - SOT dihitung dari event layar (lebih presisi).
 
 ## Notifikasi
 | Bagian | Isi |
-|---|---|
 | Judul | jholy2 - persen baterai, plus watt saat mengisi |
 | Isi | Sisa waktu dari arus saat ini, atau watt saat mengisi |
 | Diperluas | Suhu, tegangan, cycle count, health, status mode hemat |
 | Tombol | Mode Hemat ON/OFF, Buka, Matikan |
-
-## Hemat baterai
-Tanpa timer, polling, atau wakelock. Service hanya bangun saat sistem mengirim perubahan baterai atau saat tombol notifikasi ditekan. Layar aplikasi memperbarui data hanya saat terbuka.
-
-## Fitur dan batasannya
-| Fitur | Cara kerja | Batasan |
-|---|---|---|
-| Baterai, watt, suhu | `ACTION_BATTERY_CHANGED` + `BatteryManager` | Watt adalah daya sisi baterai |
-| Health, cycle | `CHARGE_COUNTER` / 6000 mAh | Estimasi. Cycle hanya Android 14+ |
-| SOT per aplikasi | `UsageStatsManager.queryEvents` | Bisa beda tipis dari Pengaturan sistem |
-| Mode Hemat | Batas kecerahan lewat `WRITE_SETTINGS` | Penghemat Baterai sistem tetap manual |
-| Batasi Background | Menandai + membuka info aplikasi | Android 14+ melarang aplikasi menghentikan aplikasi lain |
-| Pembersih | Bersihkan cache jholy2 + shortcut sistem | Tidak menyentuh aplikasi lain |
-| Kalibrasi baterai | Langkah maju otomatis dari kondisi baterai | Butuh sekitar 9 jam |
-| Test 1000x | Menguji logika 1000 kali di 8 area | Tidak mengubah pengaturan HP |
-
-## Build
-AGP 8.11.1, Gradle 8.13, Kotlin 2.1.20, JDK 17, SDK 36. Lihat `TUTORIAL_GITHUB.md` untuk upload dan build di GitHub.
-
-## OriginOS
-Atur baterai jholy2 ke **Tanpa batasan**, izinkan **Mulai otomatis**, kunci aplikasi di Recent Apps, dan pastikan notifikasi jholy2 diizinkan.
+| Jeduk | Saat musik jalan, notifikasi ikut jeduk DUG! / jeduk |

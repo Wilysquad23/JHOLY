@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/beat_root"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="12dp"
+    android:background="#FF0000">
+    <TextView
+        android:id="@+id/beat_bars"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="▁▃▅▇▅▃▁"
+        android:textSize="22sp"
+        android:textStyle="bold"
+        android:textColor="#FFFFFF" />
+    <TextView
+        android:id="@+id/beat_dots"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="●○○○  🔴 DUG!"
+        android:textSize="16sp"
+        android:textStyle="bold"
+        android:textColor="#FFFFFF" />
+    <TextView
+        android:id="@+id/beat_info"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="78% - Sisa 9j 30m - Hemat ON"
+        android:textSize="13sp"
+        android:textColor="#FFFFFF" />
+</LinearLayout>
