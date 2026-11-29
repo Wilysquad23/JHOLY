@@ -481,7 +481,7 @@ class MainActivity : Activity() {
             open(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + packageName)))
         }; c.addView(btnWrite)
         c.addView(u.btn("Buka Penghemat Baterai Sistem", false) { open(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)) })
-        c.addView(u.tv("Mode Otomatis: Ultra \u2264 20%, Ekstra \u2264 50%, selebihnya Normal. Aplikasi mengatur kecerahan; Penghemat Baterai sistem dinyalakan manual (Android tidak mengizinkan aplikasi biasa menyalakannya).", 11f, u.grey))
+        c.addView(u.tv("Mode Otomatis: Ultra \u2264 20%, Ekstra \u2264 50%, selebihnya Normal. Aplikasi mengatur kecerahan. Penghemat Baterai sistem ikut menyala kalau izin khusus sudah diberikan lewat adb (lihat README); kalau belum, nyalakan manual lewat tombol di atas.", 11f, u.grey))
     }
 
     private fun renderModes() {

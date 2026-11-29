@@ -9,8 +9,16 @@ android {
         applicationId = "com.jholy2.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 12
-        versionName = "3.0.0"
+        versionCode = 13
+        versionName = "3.0.1"
+    }
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("jholy2-debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
     }
     buildTypes { release { isMinifyEnabled = false } }
     compileOptions {

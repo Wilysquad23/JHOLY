@@ -1,7 +1,11 @@
-# jholy2 v3.0.0 - Pembersih & Detektor Boros Baterai
+# jholy2 v3.0.1 - Pembersih & Detektor Boros Baterai
 
 Aplikasi Android native (Kotlin) untuk **iQOO Z9 - OriginOS - Android 16** (bisa di Android 10 sampai 16).
 Preview web (simulasi): `docs/index.html`.
+
+## Baru di v3.0.1
+- **Tanda tangan tetap**: APK debug kini ditandatangani dengan `app/jholy2-debug.keystore` yang ikut di repo, jadi build berikutnya bisa dipasang menimpa tanpa uninstall, dan izin `WRITE_SECURE_SETTINGS` tidak hilang. Pemasangan pertama dari versi ini tetap perlu uninstall sekali (tanda tangan lama berbeda), lalu beri izin ulang lewat adb. Keystore ini hanya untuk debug; kalau repo publik, jadikan privat.
+- Teks bantuan Mode Otomatis diperbarui.
 
 ## Baru di v3.0.0
 - **Menu 5 halaman** (Beranda, Hemat, Baterai, Aplikasi, Log) menggantikan satu halaman panjang. Halaman terakhir diingat.
