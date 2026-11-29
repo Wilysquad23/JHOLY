@@ -58,6 +58,7 @@ object LogHelper {
             val sf = StatFs(Environment.getDataDirectory().path)
             sb.append("Storage data: ").append(sf.availableBytes / 1048576).append(" MB bebas dari ").append(sf.totalBytes / 1048576).append(" MB\n")
             sb.append("Penghemat Baterai sistem: ").append(ModeManager.sysSaverOn(c)).append(" | izin kontrol: ").append(ModeManager.hasSecure(c)).append("\n")
+            sb.append("Mode tidur: ").append(SleepGuard.enabled(c)).append(" ").append(SleepGuard.fmt(SleepGuard.startMin(c))).append("-").append(SleepGuard.fmt(SleepGuard.endMin(c))).append(" aktif=").append(SleepGuard.active(c)).append(" | ").append(P.str(c, "sleepReport", "-")).append("\n")
             sb.append("Kecerahan: ").append(Settings.System.getInt(c.contentResolver, Settings.System.SCREEN_BRIGHTNESS, -1))
                 .append("/255, otomatis=").append(Settings.System.getInt(c.contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE, -1)).append("\n")
             sb.append("Timeout layar: ").append(Settings.System.getInt(c.contentResolver, Settings.System.SCREEN_OFF_TIMEOUT, -1) / 1000).append(" dtk\n")

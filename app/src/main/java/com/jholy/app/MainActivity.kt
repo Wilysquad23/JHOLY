@@ -126,8 +126,8 @@ class MainActivity : Activity() {
         buildCat()
         buildNav()
         val root = content
-        content = pages[0]; buildSetup(); buildCrash(); buildHero(); buildSot()
-        content = pages[1]; buildMode(); buildNotif()
+        content = pages[0]; buildSetup(); buildEq(); buildCrash(); buildHero(); buildSot()
+        content = pages[1]; buildMode(); buildSleep(); buildScreen(); buildNotif()
         content = pages[2]; buildHealth(); buildChart()
         content = pages[3]; buildTabs()
         content = pages[4]; buildLog()
@@ -216,7 +216,7 @@ class MainActivity : Activity() {
 
     private fun showPage(i: Int, jump: Boolean) {
         for (k in pages.indices) pages[k].visibility = if (k == i) View.VISIBLE else View.GONE
-        for (k in navBtns.indices) navBtns[k].background = if (k == i) u.rr(u.blue, 17) else u.rr(u.card, 17)
+        for (k in navBtns.indices) { navBtns[k].background = if (k == i) u.rr(u.blue, 17) else u.rr(u.card, 17); navBtns[k].setTextColor(if (k == i) u.onAcc else Color_WHITE) }
         P.putInt(this, "page", i)
         if (jump) scroll.post { scroll.scrollTo(0, maxOf(navRow.top - u.dp(8), 0)) }
     }
@@ -417,6 +417,12 @@ class MainActivity : Activity() {
             if (P.bool(this, "notifOn", true)) startMonitor()
         }
         c.addView(jd.first)
+        val ov = u.sw("Overlay EQ realtime", "Batang warna mulus di bawah layar saat musik jalan. Aplikasi bank (mis. Livin') bisa menolak terbuka saat overlay tampil.", P.bool(this, "eqOverlay", false)) { v ->
+            if (v && !Settings.canDrawOverlays(this)) open(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + packageName)))
+            P.putBool(this, "eqOverlay", v)
+            if (P.bool(this, "notifOn", true)) startMonitor()
+        }
+        c.addView(ov.first)
         micBtn = u.btn("Izinkan Visualizer Musik") {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 2)
         }
@@ -526,12 +532,103 @@ class MainActivity : Activity() {
     }
 
     // ---------- 3. Kartu baterai ----------
+    private fun buildSleep() {
+        val c = u.box(content, u.card, 16, 24, 12)
+        c.addView(u.tv("MODE TIDUR", 11f, u.blue, true))
+        c.addView(u.tv("Hemat Saat Tidur", 20f, Color_WHITE, true))
+        val st = u.tv("", 12f, u.grey); val rep = u.tv("", 13f, u.green)
+        lateinit var b1: Button; lateinit var b2: Button
+        val render = {
+            b1.text = "Mulai tidur  " + SleepGuard.fmt(SleepGuard.startMin(this))
+            b2.text = "Bangun  " + SleepGuard.fmt(SleepGuard.endMin(this))
+            st.text = if (!SleepGuard.enabled(this)) "Nonaktif" else if (SleepGuard.active(this)) "\u263E Sedang mode tidur \u2014 jeduk mati, penghemat sistem menyala" else "Siaga \u2014 aktif otomatis pada jam tidur"
+            rep.text = P.str(this, "sleepReport", "")
+        }
+        val sw = u.sw("Aktif otomatis", "Jeduk & visualizer mati, Penghemat Baterai sistem ON (perlu izin adb), notifikasi dijarangkan.", SleepGuard.enabled(this)) { v ->
+            P.putBool(this, "sleepOn", v); SleepGuard.tick(this); sleepRender()
+        }
+        c.addView(sw.first)
+        fun pick(key: String, def: Int) {
+            val m = P.int(this, key, def)
+            android.app.TimePickerDialog(this, { _, hh, mm -> P.putInt(this, key, hh * 60 + mm); SleepGuard.tick(this); sleepRender() }, m / 60, m % 60, true).show()
+        }
+        b1 = u.btn("", false) { pick("sleepStart", 0) }
+        b2 = u.btn("", false) { pick("sleepEnd", 300) }
+        u.pair(c, b1, b2)
+        c.addView(st); c.addView(rep)
+        c.addView(u.tv("Tips awet: aktifkan Mode Pesawat/matikan data bila tidak menunggu telepon, jangan charge semalaman (pakai batas 80% / perlindungan baterai di pengaturan vivo), dan biarkan layar mati.", 11f, u.grey))
+        sleepRender = render
+        render()
+    }
+
+    private var sleepRender: () -> Unit = {}
+    private var screenRender: () -> Unit = {}
+
+    private fun buildScreen() {
+        val c = u.box(content, u.card, 16, 24, 12)
+        c.addView(u.tv("LAYAR", 11f, u.blue, true))
+        c.addView(u.tv("Layar Mati Otomatis", 20f, Color_WHITE, true))
+        val st = u.tv("", 12f, u.grey)
+        val vals = intArrayOf(15000, 30000, 60000, 120000, 300000, 600000, 1800000, Int.MAX_VALUE)
+        val names = arrayOf("15 dtk", "30 dtk", "1 mnt", "2 mnt", "5 mnt", "10 mnt", "30 mnt", "Tak pernah")
+        val btns = ArrayList<Button>()
+        fun cur(): Int = try { Settings.System.getInt(contentResolver, Settings.System.SCREEN_OFF_TIMEOUT, 60000) } catch (e: Exception) { 60000 }
+        val render = {
+            val cv = cur()
+            for (k in btns.indices) {
+                val sel = if (k == 7) cv > 1800000 else cv == vals[k]
+                btns[k].background = if (sel) u.rr(u.blue, 12) else u.rr(u.inC, 12, u.line)
+                btns[k].setTextColor(if (sel) u.onAcc else Color_WHITE)
+            }
+            st.text = if (!ModeManager.canWrite(this)) "Izin ubah pengaturan sistem belum aktif \u2014 ketuk pilihan untuk mengizinkan" else
+                "Saat ini: " + (if (cv > 1800000) "tidak pernah mati" else if (cv >= 60000) (cv / 60000).toString() + " menit" else (cv / 1000).toString() + " detik")
+        }
+        for (row in 0..1) {
+            val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            for (k in row * 4 until row * 4 + 4) {
+                val b = Button(this).apply {
+                    text = names[k]; isAllCaps = false; textSize = 12f; minHeight = 0; minimumHeight = 0; setPadding(0, 0, 0, 0)
+                    setOnClickListener {
+                        if (!ModeManager.canWrite(this@MainActivity)) {
+                            toast("Izinkan ubah pengaturan sistem dulu")
+                            open(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + packageName)))
+                        } else {
+                            try { Settings.System.putInt(contentResolver, Settings.System.SCREEN_OFF_TIMEOUT, vals[k]) } catch (e: Exception) { toast("Gagal: " + e.message) }
+                            screenRender()
+                        }
+                    }
+                }
+                btns.add(b)
+                r.addView(b, LinearLayout.LayoutParams(0, u.dp(44), 1f).apply { leftMargin = u.dp(3); rightMargin = u.dp(3) })
+            }
+            c.addView(r, LinearLayout.LayoutParams(-1, -2).apply { topMargin = u.dp(8) })
+        }
+        c.addView(st)
+        val keep = u.sw("Layar tetap menyala saat aplikasi dibuka", "Hanya selama jholy2 terlihat di layar; kembali normal saat keluar. Boros baterai.", P.bool(this, "keepOn", false)) { v ->
+            P.putBool(this, "keepOn", v)
+            if (v) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+        c.addView(keep.first)
+        if (P.bool(this, "keepOn", false)) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        c.addView(u.tv("\u201CTak pernah\u201D memakai batas waktu maksimum sistem; sebagian HP (mis. vivo) bisa membatasinya. Layar menyala terus = baterai cepat habis, jadi kembalikan setelah selesai.", 11f, u.grey))
+        screenRender = render
+        render()
+    }
+
+    private fun buildEq() {
+        val c = u.box(content, u.card, 10, 16, 10)
+        c.addView(u.tv("EQUALIZER LIVE", 11f, u.grey, true))
+        c.addView(u.tv("Bergerak mengikuti musik internal / headset (jalan saat musik diputar)", 11f, u.grey))
+        val ev = EqView(this)
+        c.addView(ev, LinearLayout.LayoutParams(-1, u.dp(70)).apply { topMargin = u.dp(6) })
+    }
+
     private fun buildHero() {
-        val c = u.box(content, android.graphics.Color.parseColor("#1F5FD6"), 16, 26, 12, android.graphics.Color.parseColor("#2F7BFF"))
+        val c = u.box(content, u.heroBg, 16, 26, 12, u.blue)
         val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         top.addView(u.tv("BATERAI SAAT INI", 11f, Color_WHITE, true), LinearLayout.LayoutParams(0, -2, 1f))
         tvHot = u.pill("Normal"); top.addView(tvHot); c.addView(top)
-        tvPct = u.tv("-", 56f, Color_WHITE, true); c.addView(tvPct)
+        tvPct = u.tv("-", 56f, Color_WHITE, false); tvPct.typeface = android.graphics.Typeface.create("serif", android.graphics.Typeface.NORMAL); c.addView(tvPct)
         tvBoros = u.tv("", 13f, Color_WHITE); c.addView(tvBoros)
         hBar = u.bar(Color_WHITE); c.addView(hBar)
         hBarTx = u.tv("", 13f, Color_WHITE, true); c.addView(hBarTx)
@@ -614,9 +711,9 @@ class MainActivity : Activity() {
     private fun buildHealth() {
         val (c, tag) = ensure(content, "BATTERY HEALTH \u2022 AKURAT", "Battery Health", "Dihitung dari kapasitas, bukan tebakan.")
         tag.text = "Sehat"; tag.setTextColor(u.green)
-        val hero = u.box(c, android.graphics.Color.parseColor("#1F5FD6"), 16, 20, 10, android.graphics.Color.parseColor("#2F7BFF"))
+        val hero = u.box(c, u.heroBg, 16, 20, 10, u.blue)
         hero.addView(u.tv("KESEHATAN BATERAI", 11f, Color_WHITE, true))
-        hvBig = u.tv("-", 54f, Color_WHITE, true); hero.addView(hvBig)
+        hvBig = u.tv("-", 54f, Color_WHITE, false); hvBig.typeface = android.graphics.Typeface.create("serif", android.graphics.Typeface.NORMAL); hero.addView(hvBig)
         hero.addView(u.tv("Estimasi dari sensor kapasitas baterai.", 13f, Color_WHITE))
         val calc = u.box(c, u.inC, 14, 16, 10)
         calc.addView(u.tv("PERHITUNGAN TRANSPARAN", 11f, u.grey, true))
@@ -967,7 +1064,7 @@ class MainActivity : Activity() {
     private fun selTab(i: Int) {
         scanPanel.visibility = if (i == 1) View.GONE else View.VISIBLE
         cleanPanel.visibility = if (i == 1) View.VISIBLE else View.GONE
-        tabBtns.forEachIndexed { k, b -> b.background = if (k == i) u.rr(u.blue, 17) else u.rr(u.card, 17) }
+        tabBtns.forEachIndexed { k, b -> b.background = if (k == i) u.rr(u.blue, 17) else u.rr(u.card, 17); b.setTextColor(if (k == i) u.onAcc else Color_WHITE) }
         if (i == 2) showPage(1, true)
     }
 
@@ -986,7 +1083,7 @@ class MainActivity : Activity() {
 
     private fun renderApps() {
         val lim = P.limited(this)
-        filterBtns.forEachIndexed { k, b -> b.background = if (k == filter) u.rr(u.blue, 14) else u.rr(u.inC, 14) }
+        filterBtns.forEachIndexed { k, b -> b.background = if (k == filter) u.rr(u.blue, 14) else u.rr(u.inC, 14); b.setTextColor(if (k == filter) u.onAcc else Color_WHITE) }
         val list = apps.filter { a ->
             val boros = share(a) >= 10f
             (filter == 0 || (filter == 1 && boros) || (filter == 2 && !boros)) && a.label.lowercase().contains(query)
@@ -1092,6 +1189,8 @@ class MainActivity : Activity() {
 
     // ---------- refresh realtime ----------
     private fun refresh() {
+        try { sleepRender() } catch (_: Exception) {}
+        try { screenRender() } catch (_: Exception) {}
         val i = Tracker.onBattery(this); info = i
         val pct = i?.percent ?: 0
         val mode = P.int(this, "mode", 0); val on = P.bool(this, "modeOn", false)

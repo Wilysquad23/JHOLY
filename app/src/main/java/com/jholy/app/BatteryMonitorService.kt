@@ -18,6 +18,10 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
+import android.graphics.PixelFormat
+import android.provider.Settings
+import android.view.Gravity
+import android.view.WindowManager
 
 /**
  * Pemantau baterai. Bangun saat sistem mengirim ACTION_BATTERY_CHANGED atau tombol notifikasi ditekan.
@@ -48,11 +52,19 @@ class BatteryMonitorService : Service() {
     private var lastBeatAt = 0L
     private var lastDraw = 0L
     private val levels = IntArray(10)
-    private var peak = 1f
+    private val hold = IntArray(10)
+    private val bandPeak = FloatArray(10) { 4f }
+    private val prevBand = FloatArray(10)
+    private var pendingBeat = false
+    private var fluxAvg = 0f
+    private var fluxVar = 0f
+    private var drawQueued = false
+    private var overlay: EqOverlay? = null
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context?, i: Intent?) {
             try { Tracker.onBattery(this@BatteryMonitorService) } catch (e: Exception) { Crash.record(this@BatteryMonitorService, e) }
+            sleepTick()
             update(false)
         }
     }
@@ -76,10 +88,16 @@ class BatteryMonitorService : Service() {
         return i.copy(remainingHours = v)
     }
 
+    private fun sleepTick() {
+        val was = SleepGuard.active(this)
+        SleepGuard.tick(this)
+        if (was != SleepGuard.active(this)) { lastAt = 0L; startBeat(); update(true) }
+    }
+
     private fun update(force: Boolean) {
         try {
             val now = SystemClock.elapsedRealtime()
-            if (!force && now - lastAt < 10_000) return
+            if (!force && now - lastAt < (if (SleepGuard.active(this)) 60_000 else 10_000)) return
             val music = musicOn()
             val info = readInfo(music)
             cur = info
@@ -100,17 +118,54 @@ class BatteryMonitorService : Service() {
         if (cur == null) cur = ChargingHelper.read(this)
         jedukShown = true
         lastDraw = SystemClock.elapsedRealtime()
-        nm().notify(NotificationHelper.ID, NotificationHelper.buildJeduk(this, cur, step, if (vizOk) levels else null))
+        nm().notify(NotificationHelper.ID, NotificationHelper.buildJeduk(this, cur, step, if (vizOk) hold else null))
+        for (b in 0 until 10) hold[b] = levels[b]
     }
 
-    /** Sinkron ke lagu: deteksi dentuman bass (43-170 Hz) dari output audio. Maksimal ~4 update per detik. */
+    private val drawNow = Runnable { drawQueued = false; if (musicNow && vizOk) draw() }
+
+    /** Maksimal ~4 gambar per detik (batas laju notifikasi Android), tetapi dentuman langsung memicu gambar berikutnya. */
+    private fun requestDraw() {
+        if (!musicNow || !vizOk) return
+        val wait = 200 - (SystemClock.elapsedRealtime() - lastDraw)
+        if (wait <= 0) draw() else if (!drawQueued) { drawQueued = true; h.postDelayed(drawNow, wait) }
+    }
+
+    private fun overlayWanted(): Boolean = P.bool(this, "eqOverlay", false) && Settings.canDrawOverlays(this)
+
+    private fun showOverlay() {
+        if (overlay != null || !overlayWanted()) return
+        try {
+            val wm = getSystemService(WINDOW_SERVICE) as WindowManager
+            val lp = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT, (resources.displayMetrics.density * 40f).toInt(),
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+                PixelFormat.TRANSLUCENT)
+            lp.gravity = Gravity.BOTTOM
+            val o = EqOverlay(this)
+            wm.addView(o, lp)
+            overlay = o
+            Dbg.add(this, "overlay EQ tampil")
+        } catch (e: Exception) { overlay = null; Dbg.add(this, "overlay gagal: " + e.message) }
+    }
+
+    private fun hideOverlay() {
+        val o = overlay ?: return
+        try { (getSystemService(WINDOW_SERVICE) as WindowManager).removeView(o) } catch (e: Exception) {}
+        overlay = null
+    }
+
+    /**
+     * Sinkron ke lagu. Tiap pita dinormalisasi ke puncaknya sendiri (AGC), jadi batang suara tinggi ikut bergerak.
+     * Dentuman dideteksi dari lonjakan energi spektrum (spectral flux) dan notifikasi digambar tepat saat itu.
+     */
     private fun onFft(fft: ByteArray) {
         try {
             if (!musicNow || fft.size < 64) return
             val edges = intArrayOf(1, 2, 4, 7, 12, 20, 35, 60, 100, 180, 350)
             val maxBin = fft.size / 2 - 1
-            var mx = 0f
-            val mag = FloatArray(10)
+            var flux = 0f
             for (b in 0 until 10) {
                 var sum = 0f; var cnt = 0
                 var k = edges[b]
@@ -118,25 +173,23 @@ class BatteryMonitorService : Service() {
                     val re = fft[2 * k].toInt(); val im = fft[2 * k + 1].toInt()
                     sum += Math.sqrt((re * re + im * im).toDouble()).toFloat(); cnt++; k++
                 }
-                mag[b] = if (cnt > 0) sum / cnt else 0f
-                if (mag[b] > mx) mx = mag[b]
-            }
-            peak = maxOf(peak * 0.995f, mx, 8f)
-            for (b in 0 until 10) {
-                val nl = (mag[b] / peak * 7.6f).toInt().coerceIn(0, 7)
+                val m = if (cnt > 0) sum / cnt else 0f
+                if (b < 7 && m > prevBand[b]) flux += m - prevBand[b]
+                prevBand[b] = m
+                bandPeak[b] = maxOf(bandPeak[b] * 0.99f, m, 3f)
+                val ratio = (m / bandPeak[b]).coerceIn(0f, 1f)
+                val nl = (Math.pow(ratio.toDouble(), 0.8) * 7.6).toInt().coerceIn(0, 7)
                 levels[b] = if (nl >= levels[b]) nl else maxOf(nl, levels[b] - 1)
+                VizBus.f[b] = ratio
+                if (levels[b] > hold[b]) hold[b] = levels[b]
             }
-            var e = 0f
-            for (k in 1..4) {
-                val re = fft[2 * k].toInt(); val im = fft[2 * k + 1].toInt()
-                e += Math.sqrt((re * re + im * im).toDouble()).toFloat()
-            }
-            avgBass = if (avgBass == 0f) e else avgBass * 0.92f + e * 0.08f
+            overlay?.setTarget(levels)
             val now = SystemClock.elapsedRealtime()
-            if (e > avgBass * 1.25f && e > 12f && now - lastBeatAt > 220) {
-                lastBeatAt = now; step++
-                if (now - lastDraw >= 200) draw()
+            fluxAvg = if (fluxAvg == 0f) flux else fluxAvg * 0.9f + flux * 0.1f
+            if (flux > fluxAvg * 1.5f + 2f && now - lastBeatAt > 170) {
+                lastBeatAt = now; step++; VizBus.step = step; pendingBeat = true
             }
+            if (pendingBeat) { pendingBeat = false; requestDraw() }
         } catch (ex: Exception) { Crash.record(this, ex) }
     }
 
@@ -165,26 +218,30 @@ class BatteryMonitorService : Service() {
 
     private fun stopViz() {
         try { viz?.setEnabled(false); viz?.release() } catch (_: Exception) {}
-        viz = null; vizOk = false; vizTried = false; avgBass = 0f
+        viz = null; vizOk = false; vizTried = false; fluxAvg = 0f; fluxVar = 0f; drawQueued = false; pendingBeat = false
+        java.util.Arrays.fill(VizBus.f, 0f); java.util.Arrays.fill(bandPeak, 4f)
     }
 
     private val beat = object : Runnable {
         override fun run() {
             try {
-                val on = jedukOn() && P.bool(this@BatteryMonitorService, "notifOn", true)
+                sleepTick()
+                val sleeping = SleepGuard.active(this@BatteryMonitorService)
+                val on = jedukOn() && P.bool(this@BatteryMonitorService, "notifOn", true) && !sleeping
                 val music = on && musicOn()
                 musicNow = music
                 if (music) {
                     startViz()
+                    if (overlayWanted()) showOverlay() else hideOverlay()
                     if (!vizOk) { step++; draw(); h.postDelayed(this, 280); return }
-                    val now = SystemClock.elapsedRealtime()
-                    if (!jedukShown || now - lastDraw >= 240) draw()
-                    h.postDelayed(this, 250)
+                    if (!jedukShown) draw()
+                    h.postDelayed(this, 450)
                     return
                 }
+                hideOverlay()
                 stopViz()
                 if (jedukShown) { jedukShown = false; update(true) }
-                if (on) h.postDelayed(this, 2000)
+                if (on) h.postDelayed(this, 2000) else if (sleeping) h.postDelayed(this, 120_000)
             } catch (e: Exception) {
                 Crash.record(this@BatteryMonitorService, e)
                 h.postDelayed(this, 2000)
@@ -216,7 +273,7 @@ class BatteryMonitorService : Service() {
         Dbg.add(this, "service start act=" + act + " flags=" + flags)
         if (act == ACT_STOP) {
             P.putBool(this, "notifOn", false)
-            h.removeCallbacksAndMessages(null); stopViz()
+            h.removeCallbacksAndMessages(null); stopViz(); hideOverlay()
             stopForeground(STOP_FOREGROUND_REMOVE); stopSelf()
             return START_NOT_STICKY
         }
@@ -232,6 +289,7 @@ class BatteryMonitorService : Service() {
             else registerReceiver(receiver, f)
             registered = true
         }
+        sleepTick()
         if (act == ACT_TOGGLE || act == ACT_REPOST) update(true)
         startBeat()
         return START_STICKY
@@ -256,7 +314,7 @@ class BatteryMonitorService : Service() {
     }
 
     override fun onDestroy() {
-        h.removeCallbacksAndMessages(null); stopViz()
+        h.removeCallbacksAndMessages(null); stopViz(); hideOverlay()
         if (registered) { try { unregisterReceiver(receiver) } catch (_: Exception) {}; registered = false }
         Dbg.add(this, "service onDestroy notifOn=" + P.bool(this, "notifOn", true))
         scheduleRestart(5000L)

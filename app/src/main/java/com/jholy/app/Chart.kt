@@ -9,7 +9,7 @@ import android.view.View
 /** Grafik garis persen baterai 24 jam terakhir. Biru = tidak mengisi, hijau = mengisi. */
 class BatteryChart(ctx: Context) : View(ctx) {
     private var data: List<Samples.S> = emptyList()
-    private val pBlue = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#2F7BFF"); strokeWidth = 5f; style = Paint.Style.STROKE }
+    private val pBlue = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#CBA865"); strokeWidth = 5f; style = Paint.Style.STROKE }
     private val pGreen = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#2FD27F"); strokeWidth = 5f; style = Paint.Style.STROKE }
     private val pGrid = Paint().apply { color = Color.parseColor("#262C3A"); strokeWidth = 2f }
     private val pTxt = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#9AA3B2"); textSize = 26f }
@@ -42,5 +42,31 @@ class BatteryChart(ctx: Context) : View(ctx) {
         cv.drawText("-24j", left, h - 10f, pTxt)
         cv.drawText("-12j", left + (w - left - right) / 2f - 30f, h - 10f, pTxt)
         cv.drawText("kini", w - right - 56f, h - 10f, pTxt)
+    }
+}
+
+/** Batang equalizer realtime yang digambar langsung di layar (tanpa batas update notifikasi). */
+class EqOverlay(ctx: Context) : View(ctx) {
+    private val target = FloatArray(10)
+    private val cur = FloatArray(10)
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    fun setTarget(lv: IntArray) { for (i in 0 until 10) target[i] = lv[i] / 7f }
+
+    override fun onDraw(cv: Canvas) {
+        super.onDraw(cv)
+        val w = width.toFloat(); val h = height.toFloat()
+        val n = 10
+        val gap = w * 0.012f
+        val bw = (w - gap * (n + 1)) / n
+        for (i in 0 until n) {
+            val t = target[i]
+            cur[i] = if (t >= cur[i]) t else maxOf(t, cur[i] - 0.06f)
+            p.color = NotificationHelper.BAND_COLORS[i]
+            val bh = maxOf(cur[i] * h, 4f)
+            val x = gap + i * (bw + gap)
+            cv.drawRoundRect(x, h - bh, x + bw, h, 8f, 8f, p)
+        }
+        postInvalidateOnAnimation()
     }
 }

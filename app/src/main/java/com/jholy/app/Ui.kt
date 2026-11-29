@@ -9,9 +9,10 @@ import android.view.View
 import android.widget.*
 
 class Ui(val c: Context) {
-    val bg = Color.parseColor("#0B0D12"); val card = Color.parseColor("#12151C"); val inC = Color.parseColor("#1D222D")
-    val line = Color.parseColor("#262C3A"); val blue = Color.parseColor("#2F7BFF"); val grey = Color.parseColor("#9AA3B2")
-    val green = Color.parseColor("#2FD27F"); val red = Color.parseColor("#FF5A5A"); val orange = Color.parseColor("#F5B042")
+    val bg = Color.parseColor("#0A0A0D"); val card = Color.parseColor("#131317"); val inC = Color.parseColor("#1C1C22")
+    val line = Color.parseColor("#2A2A33"); val blue = Color.parseColor("#CBA865"); val grey = Color.parseColor("#A09FAB")
+    val onAcc = Color.parseColor("#17130B"); val heroBg = Color.parseColor("#251E12")
+    val green = Color.parseColor("#5FD3A0"); val red = Color.parseColor("#E8645A"); val orange = Color.parseColor("#E3B25C")
 
     fun dp(v: Int) = (v * c.resources.displayMetrics.density).toInt()
 
@@ -33,7 +34,7 @@ class Ui(val c: Context) {
         }
 
     fun btn(t: String, filled: Boolean = true, onClick: () -> Unit) = Button(c).apply {
-        text = t; isAllCaps = false; setTextColor(Color.WHITE); minHeight = 0; minimumHeight = 0
+        text = t; isAllCaps = false; setTextColor(if (filled) onAcc else Color.WHITE); setTypeface(typeface, Typeface.BOLD); minHeight = 0; minimumHeight = 0
         background = if (filled) rr(blue, 14) else rr(card, 14, line)
         layoutParams = LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(10) }
         setOnClickListener { onClick() }

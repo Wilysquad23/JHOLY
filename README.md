@@ -83,3 +83,7 @@ AGP 8.11.1, Gradle 8.13, Kotlin 2.1.20, JDK 17, SDK 36. Lihat `TUTORIAL_GITHUB.m
 
 ## OriginOS
 Atur baterai jholy2 ke **Tanpa batasan**, izinkan **Mulai otomatis**, kunci aplikasi di Recent Apps, dan pastikan notifikasi jholy2 diizinkan.
+
+## v3.3.0
+- Mode Tidur (default 00:00-05:00): jeduk mati, Penghemat Baterai sistem ON, laporan % turun tiap pagi.
+- Tema baru: hitam arang + emas champagne, angka serif.

@@ -78,7 +78,7 @@ object NotificationHelper {
         val icon = Icon.createWithResource(ctx, R.drawable.ic_stat_battery)
         val b = Notification.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_battery)
-            .setColor(0xFF2F7BFF.toInt())
+            .setColor(0xFFCBA865.toInt())
             .setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false)
             .setCategory(Notification.CATEGORY_SERVICE)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
