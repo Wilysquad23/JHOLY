@@ -421,7 +421,7 @@ class MainActivity : Activity() {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 2)
         }
         c.addView(micBtn)
-        c.addView(u.tv("Android menamai izin ini "mikrofon", tetapi jholy2 hanya membaca audio yang KELUAR dari HP (speaker, headset, Bluetooth) untuk menggerakkan warna. Mikrofon fisik tidak dipakai, suara tidak direkam atau disimpan.", 11f, u.grey))
+        c.addView(u.tv("Android menamai izin ini \u201Cmikrofon\u201D, tetapi jholy2 hanya membaca audio yang KELUAR dari HP (speaker, headset, Bluetooth) untuk menggerakkan warna. Mikrofon fisik tidak dipakai, suara tidak direkam atau disimpan.", 11f, u.grey))
         boptBtn = u.btn("Bebaskan dari Optimasi Baterai (anti mati sendiri)") {
             open(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + packageName)))
         }

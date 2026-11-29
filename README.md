@@ -1,4 +1,4 @@
-# jholy2 v3.1.0 - Pembersih & Detektor Boros Baterai
+# jholy2 v3.1.1 - Pembersih & Detektor Boros Baterai
 
 Aplikasi Android native (Kotlin) untuk **iQOO Z9 - OriginOS - Android 16** (bisa di Android 10 sampai 16).
 Preview web (simulasi): `docs/index.html`.
