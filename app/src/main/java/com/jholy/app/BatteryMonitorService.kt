@@ -166,6 +166,7 @@ class BatteryMonitorService : Service() {
             val edges = intArrayOf(1, 2, 4, 7, 12, 20, 35, 60, 100, 180, 350)
             val maxBin = fft.size / 2 - 1
             var flux = 0f
+            var aB = 0f; var aM = 0f; var aT = 0f
             for (b in 0 until 10) {
                 var sum = 0f; var cnt = 0
                 var k = edges[b]
@@ -174,6 +175,7 @@ class BatteryMonitorService : Service() {
                     sum += Math.sqrt((re * re + im * im).toDouble()).toFloat(); cnt++; k++
                 }
                 val m = if (cnt > 0) sum / cnt else 0f
+                if (b < 4) aB += m / 4f else if (b < 7) aM += m / 3f else aT += m / 3f
                 if (b < 7 && m > prevBand[b]) flux += m - prevBand[b]
                 prevBand[b] = m
                 bandPeak[b] = maxOf(bandPeak[b] * 0.99f, m, 3f)
@@ -184,6 +186,7 @@ class BatteryMonitorService : Service() {
                 if (levels[b] > hold[b]) hold[b] = levels[b]
             }
             overlay?.setTarget(levels)
+            if (AudioBrain.enabled(this)) AudioBrain.feed(this, aB, aM, aT)
             val now = SystemClock.elapsedRealtime()
             fluxAvg = if (fluxAvg == 0f) flux else fluxAvg * 0.9f + flux * 0.1f
             if (flux > fluxAvg * 1.5f + 2f && now - lastBeatAt > 170) {
@@ -240,6 +243,7 @@ class BatteryMonitorService : Service() {
                 }
                 hideOverlay()
                 stopViz()
+                AudioBrain.musicOff()
                 if (jedukShown) { jedukShown = false; update(true) }
                 if (on) h.postDelayed(this, 2000) else if (sleeping) h.postDelayed(this, 120_000)
             } catch (e: Exception) {
@@ -273,7 +277,7 @@ class BatteryMonitorService : Service() {
         Dbg.add(this, "service start act=" + act + " flags=" + flags)
         if (act == ACT_STOP) {
             P.putBool(this, "notifOn", false)
-            h.removeCallbacksAndMessages(null); stopViz(); hideOverlay()
+            h.removeCallbacksAndMessages(null); stopViz(); hideOverlay(); AudioBrain.stop(this)
             stopForeground(STOP_FOREGROUND_REMOVE); stopSelf()
             return START_NOT_STICKY
         }
@@ -290,6 +294,7 @@ class BatteryMonitorService : Service() {
             registered = true
         }
         sleepTick()
+        if (AudioBrain.enabled(this)) AudioBrain.start(this)
         if (act == ACT_TOGGLE || act == ACT_REPOST) update(true)
         startBeat()
         return START_STICKY

@@ -126,11 +126,11 @@ class MainActivity : Activity() {
         buildCat()
         buildNav()
         val root = content
-        content = pages[0]; buildSetup(); buildEq(); buildCrash(); buildHero(); buildSot()
+        content = pages[0]; buildSetup(); buildEq(); buildAudio(); buildCrash(); buildHero(); buildSot()
         content = pages[1]; buildMode(); buildSleep(); buildScreen(); buildNotif()
         content = pages[2]; buildHealth(); buildChart()
         content = pages[3]; buildTabs()
-        content = pages[4]; buildLog()
+        content = pages[4]; buildDoctor(); buildLog()
         content = LinearLayout(this)
         buildDevice(); buildCalibration(); buildNet(); buildTyping(); buildTest(); buildApk()
         content = root
@@ -218,6 +218,7 @@ class MainActivity : Activity() {
         for (k in pages.indices) pages[k].visibility = if (k == i) View.VISIBLE else View.GONE
         for (k in navBtns.indices) { navBtns[k].background = if (k == i) u.rr(u.blue, 17) else u.rr(u.card, 17); navBtns[k].setTextColor(if (k == i) u.onAcc else Color_WHITE) }
         P.putInt(this, "page", i)
+        if (i == 4) try { renderDoctor() } catch (_: Exception) {}
         if (jump) scroll.post { scroll.scrollTo(0, maxOf(navRow.top - u.dp(8), 0)) }
     }
 
@@ -325,6 +326,34 @@ class MainActivity : Activity() {
         if (on) "Meong~ Hemat ON, baterai awet!" else "Meong~ Hemat OFF, aku ngantuk..."
 
     // ---------- Log & Laporan Bug ----------
+    private lateinit var docBox: LinearLayout
+    private lateinit var docScore: TextView
+
+    private fun buildDoctor() {
+        val c = u.box(content, u.card, 16, 24, 12)
+        c.addView(u.tv("DOKTER HP \u2022 OTOMATIS", 11f, u.blue, true))
+        docScore = u.tv("-", 34f, Color_WHITE, false); docScore.typeface = android.graphics.Typeface.create("serif", android.graphics.Typeface.NORMAL)
+        c.addView(docScore)
+        docBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }; c.addView(docBox)
+        c.addView(u.btn("Periksa Ulang", false) { renderDoctor() })
+        c.addView(u.tv("Membaca izin, log service, suhu, health, laju drain, tidur, dan aplikasi boros langsung di HP (tanpa internet). Hasilnya juga tertulis di file log.", 11f, u.grey))
+        renderDoctor()
+    }
+
+    private fun renderDoctor() {
+        try {
+            val r = Doctor.run(this)
+            docScore.text = "Skor " + r.score + " / 100"
+            docScore.setTextColor(if (r.score >= 85) u.green else if (r.score >= 65) u.orange else u.red)
+            docBox.removeAllViews()
+            for (f in r.items) {
+                val col = if (f.level == 2) u.red else if (f.level == 1) u.orange else u.green
+                docBox.addView(u.tv((if (f.level == 0) "\u2713 " else if (f.level == 1) "\u26A0 " else "\u2717 ") + f.title, 13f, col, f.level > 0).apply { setPadding(0, u.dp(6), 0, 0) })
+                if (f.fix.isNotEmpty()) docBox.addView(u.tv("   " + f.fix, 12f, u.grey))
+            }
+        } catch (e: Exception) { Crash.record(this, e) }
+    }
+
     private fun buildLog() {
         val (c, tag) = ensure(content, "LOG & LAPORAN BUG", "Log Mudah Diupload",
             "Simpan di mana saja, atau bagikan langsung lewat WA, Gmail, atau Drive.")
@@ -343,15 +372,6 @@ class MainActivity : Activity() {
         })
         c.addView(u.btn("Bagikan / Upload Log", false) {
             try { LogHelper.share(this, "Log jholy2", LogHelper.text(this)) } catch (e: Exception) { toast("Gagal membagikan: " + e.message) }
-        })
-        c.addView(u.btn("Analisis dengan AI (Claude / ChatGPT / Gemini)") {
-            try {
-                val t = LogHelper.aiText(this)
-                (getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
-                    .setPrimaryClip(android.content.ClipData.newPlainText("jholy2-ai", t))
-                toast("Disalin juga ke clipboard. Pilih aplikasi AI, atau tempel manual.")
-                LogHelper.share(this, "Analisis HP jholy2", t)
-            } catch (e: Exception) { Crash.record(this, e); toast("Gagal: " + e.message) }
         })
         c.addView(u.tv("Log berisi model HP, RAM, status izin, daftar aplikasi teratas, dan peristiwa service. Tidak ada isi pesan, kontak, atau foto.", 11f, u.grey))
         c.addView(u.btn("Hapus Log Tersimpan", false) {
@@ -613,6 +633,70 @@ class MainActivity : Activity() {
         c.addView(u.tv("\u201CTak pernah\u201D memakai batas waktu maksimum sistem; sebagian HP (mis. vivo) bisa membatasinya. Layar menyala terus = baterai cepat habis, jadi kembalikan setelah selesai.", 11f, u.grey))
         screenRender = render
         render()
+    }
+
+    private var audioRender: () -> Unit = {}
+
+    private fun buildAudio() {
+        val c = u.box(content, u.card, 16, 24, 12)
+        c.addView(u.tv("AUDIO CERDAS", 11f, u.blue, true))
+        c.addView(u.tv("EQ Otomatis & Selera", 20f, Color_WHITE, true))
+        val st = u.tv("", 12f, u.grey)
+        val sliders = ArrayList<SeekBar>(); val vals = ArrayList<TextView>()
+        val sw = u.sw("EQ otomatis", "Memilih EQ menurut perangkat (TWS / kabel / speaker) dan genre musik yang terdengar.", AudioBrain.enabled(this)) { v ->
+            P.putBool(this, "audioOn", v)
+            if (v) AudioBrain.start(this) else AudioBrain.stop(this)
+            audioRender()
+        }
+        c.addView(sw.first); c.addView(st)
+        var updating = false
+        val render = {
+            st.text = if (!AudioBrain.enabled(this)) "Nonaktif" else AudioBrain.status(this).ifEmpty { "Menunggu musik..." }
+            updating = true
+            val b = AudioBrain.currentBands(this)
+            for (k in 0 until 5) { sliders[k].progress = b[k]; vals[k].text = (if (b[k] > 0) "+" else "") + b[k] + " dB" }
+            updating = false
+        }
+        for (k in 0 until 5) {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
+            row.addView(u.tv(AudioBrain.HZ[k], 12f, u.grey), LinearLayout.LayoutParams(u.dp(62), -2))
+            val tvv = u.tv("0 dB", 12f, Color_WHITE, true); vals.add(tvv)
+            val sb = u.seek(-6, 6, 0, { p ->
+                if (!updating) {
+                    tvv.text = (if (p > 0) "+" else "") + p + " dB"
+                }
+            }, {
+                if (!updating) AudioBrain.setManual(this, IntArray(5) { sliders[it].progress })
+            })
+            sliders.add(sb)
+            row.addView(sb, LinearLayout.LayoutParams(0, -2, 1f)); row.addView(tvv, LinearLayout.LayoutParams(u.dp(56), -2))
+            c.addView(row)
+        }
+        val b1 = u.btn("Simpan Sebagai Selera", true) { toast(AudioBrain.saveTaste(this)); audioRender() }
+        val b2 = u.btn("Otomatis Lagi", false) { AudioBrain.auto(this); audioRender() }
+        u.pair(c, b1, b2)
+        c.addView(u.btn("Hapus Semua Selera Tersimpan", false) { AudioBrain.resetTaste(this); audioRender(); toast("Selera dihapus.") })
+        c.addView(u.tv("TIMER TIDUR MUSIK", 11f, u.blue, true).apply { setPadding(0, u.dp(12), 0, 0) })
+        val tm = u.tv("", 12f, u.grey)
+        val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        for (mnt in intArrayOf(30, 60, 90)) {
+            val b = Button(this).apply {
+                text = "" + mnt + " mnt"; isAllCaps = false; textSize = 12f; setTextColor(Color_WHITE); minHeight = 0; minimumHeight = 0
+                background = u.rr(u.inC, 12, u.line)
+                setOnClickListener { MusicSleep.start(this@MainActivity, mnt); audioRender() }
+            }
+            r.addView(b, LinearLayout.LayoutParams(0, u.dp(44), 1f).apply { leftMargin = u.dp(3); rightMargin = u.dp(3) })
+        }
+        val bc = Button(this).apply {
+            text = "Batal"; isAllCaps = false; textSize = 12f; setTextColor(Color_WHITE); minHeight = 0; minimumHeight = 0
+            background = u.rr(u.inC, 12, u.line); setOnClickListener { MusicSleep.cancel(this@MainActivity); audioRender() }
+        }
+        r.addView(bc, LinearLayout.LayoutParams(0, u.dp(44), 1f).apply { leftMargin = u.dp(3); rightMargin = u.dp(3) })
+        c.addView(r, LinearLayout.LayoutParams(-1, -2).apply { topMargin = u.dp(8) })
+        c.addView(tm)
+        c.addView(u.tv("Slider = EQ manual (otomatis berhenti sampai ketuk \u201COtomatis Lagi\u201D). \u201CSimpan Sebagai Selera\u201D membuat aplikasi belajar: selisih slider dari preset dicampur ke perangkat + genre itu. Timer: 2 menit terakhir volume turun pelan, lalu musik dijeda dan volume dikembalikan. Equalizer sistem bisa ditolak sebagian HP; statusnya tertulis di atas dan di Dokter HP.", 11f, u.grey))
+        audioRender = { render(); tm.text = if (MusicSleep.active()) "Timer aktif: sisa sekitar " + MusicSleep.remainMin() + " menit" else "" }
+        audioRender()
     }
 
     private fun buildEq() {
@@ -975,6 +1059,7 @@ class MainActivity : Activity() {
         cc.addView(u.tv("Memakai layar resmi sistem (butuh Akses Semua File) dan kamu yang mengonfirmasi. Cara lain lewat laptop: adb shell pm trim-caches 999G", 11f, u.grey))
         cc.addView(u.tv("FILE SAMPAH", 11f, u.orange, true).apply { setPadding(0, u.dp(14), 0, 0) })
         cc.addView(u.btn("Pindai File Sampah") { scanJunk() })
+        cc.addView(u.btn("Cari File Terbesar (>50 MB)", false) { scanBig() })
         junkRes = u.tv("", 12f, Color_WHITE); junkRes.setPadding(0, u.dp(8), 0, 0); cc.addView(junkRes)
         junkDel = u.btn("Hapus File Sampah") { confirmDelete(false) }; junkDel.visibility = View.GONE; cc.addView(junkDel)
         apkDel = u.btn("Hapus APK Installer di Download", false) { confirmDelete(true) }; apkDel.visibility = View.GONE; cc.addView(apkDel)
@@ -1006,16 +1091,30 @@ class MainActivity : Activity() {
         if (!UsageStatsHelper.hasPermission(this)) { cacheRes.text = "Aktifkan dulu Akses Penggunaan di Beranda."; return }
         cacheRes.text = "Memindai cache..."
         Thread {
-            val r = try { CacheHelper.scan(this) } catch (e: Exception) { Crash.record(this, e); emptyList() }
+            val r = try { CacheHelper.scan(this) } catch (e: Exception) { Crash.record(this, e); CacheHelper.Res(emptyList(), 0, 0, e.javaClass.simpleName + ": " + e.message) }
             runOnUiThread {
                 cacheBox.removeAllViews()
-                val tot = r.sumOf { it.bytes }
-                cacheRes.text = "Total cache: " + Junk.mb(tot) + " di " + r.size + " aplikasi. Ketuk aplikasi untuk membuka Penyimpanan-nya."
-                for (ci in r.take(8)) {
+                val tot = r.list.sumOf { it.bytes }
+                cacheRes.text = if (r.list.isEmpty())
+                    "Tidak ada cache terbaca (" + r.tried + " aplikasi dicoba, " + r.failed + " ditolak sistem" + (if (r.err.isNotEmpty()) ": " + r.err else "") +
+                    "). Pakai tombol \u201CBersihkan Cache Semua Aplikasi\u201D di bawah \u2014 itu memakai layar resmi sistem dan tetap bekerja."
+                else "Total cache: " + Junk.mb(tot) + " di " + r.list.size + " aplikasi (dari " + r.tried + "). Ketuk aplikasi untuk membuka Penyimpanan-nya."
+                for (ci in r.list.take(10)) {
                     cacheBox.addView(u.btn(ci.label + " \u2022 " + Junk.mb(ci.bytes), false) {
                         open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ci.pkg)))
                     })
                 }
+            }
+        }.start()
+    }
+
+    private fun scanBig() {
+        if (!LogHelper.hasAllFiles()) { toast("Aktifkan dulu: Izinkan Akses Storage (All Files Access)"); return }
+        junkRes.text = "Mencari file besar..."
+        Thread {
+            val r = try { Junk.big() } catch (e: Exception) { Crash.record(this, e); emptyList() }
+            runOnUiThread {
+                junkRes.text = if (r.isEmpty()) "Tidak ada file di atas 50 MB." else "File terbesar (hapus manual lewat File Manager):\n" + r.joinToString("\n") { "\u2022 " + Junk.mb(it.second) + "  " + it.first }
             }
         }.start()
     }
@@ -1032,7 +1131,7 @@ class MainActivity : Activity() {
     private fun showJunk() {
         val sb = StringBuilder()
         var other = 0L; var apk = 0L
-        for (cat in 0..4) {
+        for (cat in 0..5) {
             val l = junk.filter { it.cat == cat }
             val sz = l.sumOf { it.size }
             sb.append("\u2022 " + Junk.NAMES[cat] + ": " + l.size + " file, " + Junk.mb(sz) + "\n")
@@ -1191,6 +1290,7 @@ class MainActivity : Activity() {
     private fun refresh() {
         try { sleepRender() } catch (_: Exception) {}
         try { screenRender() } catch (_: Exception) {}
+        try { audioRender() } catch (_: Exception) {}
         val i = Tracker.onBattery(this); info = i
         val pct = i?.percent ?: 0
         val mode = P.int(this, "mode", 0); val on = P.bool(this, "modeOn", false)

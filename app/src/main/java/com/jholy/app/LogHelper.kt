@@ -77,6 +77,7 @@ object LogHelper {
             sb.append("Aplikasi teratas hari ini:\n")
             ud.apps.take(10).forEach { sb.append("  - ").append(it.label).append(" (").append(it.pkg).append("): ").append(UsageStatsHelper.fmt(it.ms)).append("\n") }
         } catch (e: Exception) { sb.append("SOT: gagal baca ").append(e.message).append("\n") }
+        try { sb.append("\n-- Diagnosis otomatis (Dokter HP) --\n").append(Doctor.run(c).text()) } catch (e: Exception) { sb.append("Dokter gagal: ").append(e.message).append("\n") }
         sb.append("\n-- Peristiwa service (terbaru di bawah) --\n")
         sb.append(P.str(c, "dbg", "(kosong)")).append("\n")
         sb.append("-- Error terakhir --\n")
@@ -91,7 +92,8 @@ object LogHelper {
         "1. Apa yang tampak salah atau tidak normal (service mati sendiri, izin kurang, health baterai, suhu, boros)?\n" +
         "2. Aplikasi mana yang paling boros dan apa yang sebaiknya saya lakukan?\n" +
         "3. Langkah pengaturan OriginOS/Android yang tepat, berurutan, untuk memperbaikinya.\n" +
-        "4. Kalau ada baris 'viz:' di peristiwa service, jelaskan apakah sinkron musik jalan.\n\n" + text(c)
+        "4. Periksa bagian 'Diagnosis otomatis' dan beri tahu mana yang paling berdampak, urut dari prioritas tertinggi.\n" +
+        "5. Kalau ada baris 'viz:' di peristiwa service, jelaskan apakah sinkron musik jalan.\n\n" + text(c)
 
     /** Hapus riwayat log di aplikasi dan semua file di Download/JHOLY_LOGS. Mengembalikan jumlah file yang terhapus. */
     fun clearAll(c: Context): Int {

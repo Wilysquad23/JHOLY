@@ -61,6 +61,7 @@ object SleepGuard {
         val rep = if (p0 < 0 || p1 < 0 || hrs <= 0f) "" else if (p1 >= p0) "Tidur terakhir: $p0% → $p1% (mengisi daya / stabil)"
         else String.format("Tidur terakhir: %d%% → %d%% (−%d%%) dalam %.1f jam • %.1f%%/jam", p0, p1, p0 - p1, hrs, (p0 - p1) / hrs)
         P.putStr(c, "sleepReport", rep)
+        if (p0 >= 0 && p1 >= 0 && hrs > 0.5f) P.putFloat(c, "sleepRate", maxOf(0, p0 - p1) / hrs)
         Dbg.add(c, "mode tidur SELESAI " + rep)
     }
 

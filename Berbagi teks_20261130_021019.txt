@@ -1,0 +1,45 @@
+=== LAPORAN BUG jholy2 ===
+Yang tidak berfungsi:
+- Pembersih Storage 0 KB / tidak ada akses
+
+Catatan: hapus analisis dengan ai itu gk guna sumpah
+
+=== JHOLY LOG ===
+Waktu   : 2026-11-30 02:10:12
+Versi   : jholy2 v3.3.1
+HP      : vivo I2218 | Android 16 (SDK 36)
+Baterai : 75% 37.2C 4.022V 413mA charging=false health=77% cycle=745
+
+-- Pengaturan --
+notifOn=true modeOn=true mode=0 auto=false jeduk=false
+Izin notifikasi : true
+Izin ubah sistem: true
+Izin pemakaian  : true
+Akses semua file: true
+Tanpa batasan baterai: true
+
+-- Profil HP --
+RAM: 7304 MB total, 2628 MB bebas, lowMemory=false
+Storage data: 132665 MB bebas dari 229263 MB
+Penghemat Baterai sistem: true | izin kontrol: true
+Mode tidur: true 01:00-07:00 aktif=true | -
+Kecerahan: 84/255, otomatis=0
+Timeout layar: 60 dtk
+Health 6 bulan terakhir (%): 78
+SOT hari ini: layar menyala 1 jam 29 mnt, jumlah per aplikasi 1 jam 20 mnt
+Aplikasi teratas hari ini:
+  - YouTube Pro (app.morphe.android.youtube): 47 mnt
+  - Meta AI (com.facebook.stella): 26 mnt
+  - YouTube Music (com.google.android.apps.youtube.music): 2 mnt
+  - Gmail (com.google.android.gm): 1 mnt
+  - Talenta (co.talenta): 0 mnt
+  - Chrome (com.android.chrome): 0 mnt
+  - Claude (com.anthropic.claude): 0 mnt
+  - Pengaturan (com.android.settings): 0 mnt
+  - ZArchiver (ru.zdevs.zarchiver): 0 mnt
+  - Discord (com.discord): 0 mnt
+
+-- Peristiwa service (terbaru di bawah) --
+
+-- Error terakhir --
+

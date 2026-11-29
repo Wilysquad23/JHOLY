@@ -87,3 +87,11 @@ Atur baterai jholy2 ke **Tanpa batasan**, izinkan **Mulai otomatis**, kunci apli
 ## v3.3.0
 - Mode Tidur (default 00:00-05:00): jeduk mati, Penghemat Baterai sistem ON, laporan % turun tiap pagi.
 - Tema baru: hitam arang + emas champagne, angka serif.
+
+## v3.4.0
+- Dokter HP: diagnosis otomatis (skor, izin, service, suhu, health, laju drain, tidur, aplikasi boros) di tab Log, ikut masuk log & prompt AI.
+
+## v3.5.0
+- Audio Cerdas (dari jholy-audio-plugin): EQ otomatis per perangkat+genre, 5 slider, belajar selera, timer tidur musik.
+- Pembersih: diagnosis alasan cache 0 KB, QUERY_ALL_PACKAGES, cari file terbesar, unduhan tak selesai.
+- Tombol Analisis AI dibuang.
