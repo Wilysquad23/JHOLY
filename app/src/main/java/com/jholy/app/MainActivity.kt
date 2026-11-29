@@ -50,6 +50,10 @@ class MainActivity : Activity() {
     private lateinit var stBtn: Button
     private lateinit var stInfo: TextView
     private var syncing = false
+    private var realDrain = -1f
+    private val RC_CACHE = 78
+    private lateinit var cacheBox: LinearLayout
+    private lateinit var cacheRes: TextView
     private val pages = ArrayList<LinearLayout>()
     private val navBtns = ArrayList<Button>()
     private lateinit var navRow: LinearLayout
@@ -122,11 +126,13 @@ class MainActivity : Activity() {
         buildCat()
         buildNav()
         val root = content
-        content = pages[0]; buildSetup(); buildCrash(); buildHero(); buildSot(); buildNotif()
-        content = pages[1]; buildMode(); buildNet(); buildDevice()
-        content = pages[2]; buildHealth(); buildChart(); buildCalibration()
+        content = pages[0]; buildSetup(); buildCrash(); buildHero(); buildSot()
+        content = pages[1]; buildMode(); buildNotif()
+        content = pages[2]; buildHealth(); buildChart()
         content = pages[3]; buildTabs()
-        content = pages[4]; buildLog(); buildTest(); buildTyping(); buildApk()
+        content = pages[4]; buildLog()
+        content = LinearLayout(this)
+        buildDevice(); buildCalibration(); buildNet(); buildTyping(); buildTest(); buildApk()
         content = root
         showPage(P.int(this, "page", 0).coerceIn(0, 4), false)
         if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
@@ -160,6 +166,10 @@ class MainActivity : Activity() {
 
     override fun onActivityResult(req: Int, res: Int, data: Intent?) {
         super.onActivityResult(req, res, data)
+        if (req == RC_CACHE) {
+            toast(if (res == RESULT_OK) "Cache semua aplikasi dibersihkan." else "Pembersihan cache dibatalkan atau tidak lengkap.")
+            scanCache()
+        }
         if (req == RC_LOG && res == RESULT_OK) {
             val uri = data?.data
             if (uri != null) {
@@ -241,7 +251,7 @@ class MainActivity : Activity() {
             item("Ubah kecerahan (Mode Hemat)", ModeManager.canWrite(this)) {
                 open(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + packageName)))
             },
-            item("Mikrofon (sinkron musik, tidak merekam)", checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            item("Visualizer musik (izin \"mikrofon\" Android, tidak merekam)", checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
                 requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 2)
             },
             item("Akses semua file (Pembersih)", LogHelper.hasAllFiles()) { askAllFiles() }
@@ -291,6 +301,7 @@ class MainActivity : Activity() {
         val d = Samples.load(this)
         chartView.setData(d)
         val dr = Samples.drainPerHour(d)
+        realDrain = dr
         val pct = info?.percent ?: -1
         chartInfo.text = if (dr < 0f) "Belum cukup data untuk menghitung laju pemakaian." else
             String.format(Locale.US, "Rata-rata pemakaian %.1f%% per jam saat tidak mengisi.", dr) +
@@ -343,6 +354,17 @@ class MainActivity : Activity() {
             } catch (e: Exception) { Crash.record(this, e); toast("Gagal: " + e.message) }
         })
         c.addView(u.tv("Log berisi model HP, RAM, status izin, daftar aplikasi teratas, dan peristiwa service. Tidak ada isi pesan, kontak, atau foto.", 11f, u.grey))
+        c.addView(u.btn("Hapus Log Tersimpan", false) {
+            AlertDialog.Builder(this)
+                .setTitle("Hapus semua log?")
+                .setMessage("Menghapus riwayat peristiwa di aplikasi dan semua file di Download/JHOLY_LOGS. Tidak bisa dikembalikan.")
+                .setPositiveButton("Hapus") { _, _ ->
+                    val n = LogHelper.clearAll(this)
+                    toast("Riwayat log dikosongkan, " + n + " file dihapus.")
+                }
+                .setNegativeButton("Batal", null)
+                .show()
+        })
         c.addView(u.tv("Laporan Bug", 15f, Color_WHITE, true).apply { setPadding(0, u.dp(14), 0, u.dp(4)) })
         c.addView(u.tv("Centang yang tidak berfungsi:", 12f, u.grey))
         val issues = arrayOf("Penghemat mati sendiri", "Toggle Mode Hemat tidak sinkron", "Pembersih Storage 0 KB / tidak ada akses",
@@ -395,11 +417,11 @@ class MainActivity : Activity() {
             if (P.bool(this, "notifOn", true)) startMonitor()
         }
         c.addView(jd.first)
-        micBtn = u.btn("Izinkan Sinkron Musik (mikrofon)") {
+        micBtn = u.btn("Izinkan Visualizer Musik") {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 2)
         }
         c.addView(micBtn)
-        c.addView(u.tv("Izin mikrofon hanya dipakai untuk membaca dentuman bass dari output musik (Visualizer). Suara tidak direkam atau disimpan.", 11f, u.grey))
+        c.addView(u.tv("Android menamai izin ini "mikrofon", tetapi jholy2 hanya membaca audio yang KELUAR dari HP (speaker, headset, Bluetooth) untuk menggerakkan warna. Mikrofon fisik tidak dipakai, suara tidak direkam atau disimpan.", 11f, u.grey))
         boptBtn = u.btn("Bebaskan dari Optimasi Baterai (anti mati sendiri)") {
             open(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + packageName)))
         }
@@ -783,7 +805,9 @@ class MainActivity : Activity() {
         }
         sUsed = tile("TERPAKAI", u.inC); sRem = tile("SISA SOT", u.blue); sTot = tile("TOTAL", u.inC); c.addView(row)
         sBar = u.bar(); c.addView(sBar); sMsg = u.tv("", 12f, u.grey); c.addView(sMsg)
-        c.addView(u.btn("\u25F7 Cek SOT Akurat") { sTag.text = "Sudah Dicek"; loadUsage(); renderApps(); refresh() })
+        val w0 = u.btn("Hari ini", false) { P.putInt(this, "sotWin", 0); sTag.text = "Dihitung ulang"; loadUsage(); renderApps(); refresh() }
+        val w1 = u.btn("Sejak terakhir penuh", false) { P.putInt(this, "sotWin", 1); sTag.text = "Dihitung ulang"; loadUsage(); renderApps(); refresh() }
+        u.pair(c, w0, w1)
     }
 
     // ---------- 9. Tab + Detektor boros + Pembersih ----------
@@ -843,6 +867,16 @@ class MainActivity : Activity() {
         })
         stBtn = u.btn("Izinkan Akses Storage (All Files Access)") { askAllFiles() }; cc.addView(stBtn)
         stInfo = u.tv("", 12f, u.grey); stInfo.setPadding(0, u.dp(8), 0, 0); cc.addView(stInfo)
+        cc.addView(u.tv("CACHE SEMUA APLIKASI", 11f, u.orange, true).apply { setPadding(0, u.dp(14), 0, 0) })
+        cc.addView(u.btn("Pindai Cache Aplikasi") { scanCache() })
+        cacheRes = u.tv("", 12f, Color_WHITE); cacheRes.setPadding(0, u.dp(8), 0, 0); cc.addView(cacheRes)
+        cacheBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }; cc.addView(cacheBox)
+        cc.addView(u.btn("Bersihkan Cache Semua Aplikasi") {
+            try { startActivityForResult(Intent(android.os.storage.StorageManager.ACTION_CLEAR_APP_CACHE), RC_CACHE) }
+            catch (e: Exception) { toast("HP ini tidak punya layar hapus cache massal. Ketuk nama aplikasi di daftar, lalu Penyimpanan, Hapus cache.") }
+        })
+        cc.addView(u.tv("Memakai layar resmi sistem (butuh Akses Semua File) dan kamu yang mengonfirmasi. Cara lain lewat laptop: adb shell pm trim-caches 999G", 11f, u.grey))
+        cc.addView(u.tv("FILE SAMPAH", 11f, u.orange, true).apply { setPadding(0, u.dp(14), 0, 0) })
         cc.addView(u.btn("Pindai File Sampah") { scanJunk() })
         junkRes = u.tv("", 12f, Color_WHITE); junkRes.setPadding(0, u.dp(8), 0, 0); cc.addView(junkRes)
         junkDel = u.btn("Hapus File Sampah") { confirmDelete(false) }; junkDel.visibility = View.GONE; cc.addView(junkDel)
@@ -869,6 +903,24 @@ class MainActivity : Activity() {
         val gb = 1024.0 * 1024.0 * 1024.0
         stInfo.text = String.format(Locale.US, "Penyimpanan: terpakai %.1f GB dari %.1f GB (%.1f GB bebas)\nAkses semua file: %s",
             (total - free) / gb, total / gb, free / gb, if (ok) "AKTIF" else "BELUM diizinkan")
+    }
+
+    private fun scanCache() {
+        if (!UsageStatsHelper.hasPermission(this)) { cacheRes.text = "Aktifkan dulu Akses Penggunaan di Beranda."; return }
+        cacheRes.text = "Memindai cache..."
+        Thread {
+            val r = try { CacheHelper.scan(this) } catch (e: Exception) { Crash.record(this, e); emptyList() }
+            runOnUiThread {
+                cacheBox.removeAllViews()
+                val tot = r.sumOf { it.bytes }
+                cacheRes.text = "Total cache: " + Junk.mb(tot) + " di " + r.size + " aplikasi. Ketuk aplikasi untuk membuka Penyimpanan-nya."
+                for (ci in r.take(8)) {
+                    cacheBox.addView(u.btn(ci.label + " \u2022 " + Junk.mb(ci.bytes), false) {
+                        open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ci.pkg)))
+                    })
+                }
+            }
+        }.start()
     }
 
     private fun scanJunk() {
@@ -921,9 +973,15 @@ class MainActivity : Activity() {
 
     private fun share(a: AppUse): Float = a.ms * 100f / sotMs.coerceAtLeast(1L)
 
+    private fun sotFrom(): Long {
+        val full = P.long(this, "fullAt", 0L)
+        return if (P.int(this, "sotWin", 1) == 1 && full > 0L) full else UsageStatsHelper.startOfDay()
+    }
+
     private fun loadUsage() {
-        apps = UsageStatsHelper.all(this)
-        sotMs = apps.sumOf { it.ms }
+        val us = UsageStatsHelper.read(this, sotFrom())
+        apps = us.apps
+        sotMs = if (us.screenMs > 0L) us.screenMs else apps.sumOf { it.ms }
     }
 
     private fun renderApps() {
@@ -1044,10 +1102,11 @@ class MainActivity : Activity() {
         val hot = (i?.tempC ?: 0f) >= 37f
         tvHot.text = if (hot) "\u25CF Panas" else "\u25CF Normal"; tvHot.setTextColor(if (hot) u.red else u.green)
         tvBoros.text = "Total boros terdeteksi: " + Math.round(100f - limShare) + "%"
-        hBar.progress = pct; hBarTx.text = "Sisa $pct% \u2022 " + Est.fmt(e.rem)
+        val realMin = if (realDrain > 0.1f && pct > 0) (pct / realDrain * 60f).toInt() else -1
+        hBar.progress = pct; hBarTx.text = "Sisa $pct% \u2022 " + Est.fmt(if (realMin >= 0) realMin else e.rem)
         tTemp.text = if (i == null) "-" else String.format(Locale.US, "%.1f\u00B0C", i.tempC)
         tHealth.text = if (i == null || i.healthPct < 0) "-" else "" + i.healthPct + "%"
-        tEst.text = Est.fmt(e.rem)
+        tEst.text = Est.fmt(if (realMin >= 0) realMin else e.rem)
         if (i != null) {
             tvChargeState.text = if (i.charging) String.format(Locale.US, "Mengisi \u2022 %.1f W", i.watt) else "Tidak Ngecas"
             tvChargeSub.text = if (i.charging) String.format(Locale.US, "%.2f V \u00D7 %d mA (daya sisi baterai)", i.voltV, i.currentMa) else "Colok charger untuk melihat watt realtime"
@@ -1062,7 +1121,10 @@ class MainActivity : Activity() {
         sDesc.text = "Dihitung dari sisa baterai $pct%, total boros " + Math.round(100f - limShare) + "%, dan mode " + Cfg.modeNames[mode] + "."
         sUsed.text = Est.fmt(e.used); sRem.text = Est.fmt(e.rem); sTot.text = Est.fmt(e.total)
         val up = if (e.total > 0) e.used * 100 / e.total else 0
-        sBar.progress = up; sMsg.text = "Terpakai $up% \u2022 Terpakai + sisa = total, tidak pernah minus atau NaN."
+        sBar.progress = up; sMsg.text = "Layar menyala " + UsageStatsHelper.fmt(sotMs) + " \u2022 jendela: " +
+            (if (P.int(this, "sotWin", 1) == 1 && P.long(this, "fullAt", 0L) > 0L)
+                "sejak terakhir penuh (" + SimpleDateFormat("dd/MM HH:mm", Locale.US).format(java.util.Date(P.long(this, "fullAt", 0L))) + ")"
+            else "hari ini sejak 00:00") + "\nDihitung dari event layar menyala/mati, bukan jumlah per aplikasi."
         netInfo.text = netText(); netTag.text = if (P.bool(this, "inet", true)) "Internet ON" else "Internet OFF"
         // health
         if (i == null || i.healthPct < 0) {

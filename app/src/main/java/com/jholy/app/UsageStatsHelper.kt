@@ -10,6 +10,7 @@ import android.os.Process
 import java.util.Calendar
 
 data class AppUse(val pkg: String, val label: String, val ms: Long)
+class Usage(val apps: List<AppUse>, val screenMs: Long)
 
 object UsageStatsHelper {
     fun hasPermission(ctx: Context): Boolean {
@@ -24,7 +25,83 @@ object UsageStatsHelper {
      * SOT hari ini per aplikasi, dihitung dari event (RESUMED..PAUSED), dipotong saat layar mati.
      * Lebih presisi daripada queryAndAggregateUsageStats yang diketahui bisa meleset.
      */
-    fun all(ctx: Context): List<AppUse> {
+    fun startOfDay(): Long {
+        val cal = Calendar.getInstance()
+        cal.set(Calendar.HOUR_OF_DAY, 0); cal.set(Calendar.MINUTE, 0); cal.set(Calendar.SECOND, 0); cal.set(Calendar.MILLISECOND, 0)
+        return cal.timeInMillis
+    }
+
+    fun all(ctx: Context): List<AppUse> = read(ctx, startOfDay()).apps
+
+    /**
+     * SOT akurat: waktu layar menyala dihitung dari event SCREEN_INTERACTIVE / SCREEN_NON_INTERACTIVE.
+     * Waktu per aplikasi memakai penghitung activity per paket, jadi dua activity yang tumpang tindih tidak dihitung dua kali.
+     * Kalau jumlah aplikasi melebihi waktu layar, semuanya diskalakan turun.
+     */
+    fun read(ctx: Context, from: Long): Usage {
+        if (!hasPermission(ctx)) return Usage(emptyList(), 0L)
+        return try {
+            val usm = ctx.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
+            val now = System.currentTimeMillis()
+            val ev = usm.queryEvents(from, now)
+            val e = UsageEvents.Event()
+            val resumed = HashMap<String, HashSet<String>>()
+            val start = HashMap<String, Long>()
+            val total = HashMap<String, Long>()
+            var screenOn = false; var screenStart = 0L; var screenTotal = 0L; var sawScreen = false
+            fun close(pkg: String, at: Long) {
+                val s = start.remove(pkg) ?: return
+                if (at > s) total[pkg] = (total[pkg] ?: 0L) + (at - s)
+            }
+            fun closeAll(at: Long) { for (p in start.keys.toList()) close(p, at); resumed.clear() }
+            while (ev.hasNextEvent()) {
+                ev.getNextEvent(e)
+                val pkg = e.packageName ?: continue
+                when (e.eventType) {
+                    UsageEvents.Event.ACTIVITY_RESUMED -> {
+                        resumed.getOrPut(pkg) { HashSet<String>() }.add(e.className ?: "")
+                        if (!start.containsKey(pkg)) start[pkg] = e.timeStamp
+                    }
+                    UsageEvents.Event.ACTIVITY_PAUSED, UsageEvents.Event.ACTIVITY_STOPPED -> {
+                        val set = resumed[pkg]
+                        if (set != null) {
+                            set.remove(e.className ?: "")
+                            if (set.isEmpty()) { resumed.remove(pkg); close(pkg, e.timeStamp) }
+                        }
+                    }
+                    UsageEvents.Event.SCREEN_INTERACTIVE -> { screenOn = true; screenStart = e.timeStamp; sawScreen = true }
+                    UsageEvents.Event.SCREEN_NON_INTERACTIVE -> {
+                        if (!sawScreen) { screenOn = true; screenStart = from }
+                        if (screenOn) screenTotal += (e.timeStamp - screenStart).coerceAtLeast(0L)
+                        screenOn = false; sawScreen = true
+                        closeAll(e.timeStamp)
+                    }
+                    UsageEvents.Event.DEVICE_SHUTDOWN -> { closeAll(e.timeStamp); screenOn = false; sawScreen = true }
+                }
+            }
+            if (screenOn) screenTotal += (now - screenStart).coerceAtLeast(0L)
+            else if (!sawScreen) {
+                val pw = ctx.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+                if (pw.isInteractive) screenTotal = now - from
+            }
+            closeAll(now)
+            var sum = 0L
+            for (v in total.values) sum += v
+            val scale = if (screenTotal > 0L && sum > screenTotal) screenTotal.toDouble() / sum.toDouble() else 1.0
+            val pm = ctx.packageManager
+            val out = ArrayList<AppUse>()
+            for ((pkg, ms0) in total) {
+                val ms = (ms0 * scale).toLong()
+                if (ms <= 0L || pkg == ctx.packageName) continue
+                if (pm.getLaunchIntentForPackage(pkg) == null) continue
+                val label = try { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() } catch (e2: Exception) { pkg }
+                out.add(AppUse(pkg, label, ms))
+            }
+            Usage(out.sortedByDescending { it.ms }, screenTotal)
+        } catch (e: Exception) { Usage(emptyList(), 0L) }
+    }
+
+    fun allOld(ctx: Context): List<AppUse> {
         if (!hasPermission(ctx)) return emptyList()
         return try {
             val usm = ctx.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager

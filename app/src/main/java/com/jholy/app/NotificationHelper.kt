@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.widget.RemoteViews
@@ -19,6 +20,12 @@ object NotificationHelper {
     /** Merah, kuning, hijau, biru, ungu, oranye (cukup gelap supaya teks putih terbaca). */
     val BEAT_COLORS = intArrayOf(0xFFD32F2F.toInt(), 0xFFF57F17.toInt(), 0xFF2E7D32.toInt(), 0xFF1565C0.toInt(), 0xFF6A1B9A.toInt(), 0xFFE65100.toInt())
     val BEAT_EMOJI = arrayOf("🔴", "🟡", "🟢", "🔵", "🟣", "🟠")
+
+    /** Warna tiap pita frekuensi, dari bass (kiri) ke treble (kanan). */
+    val BAND_COLORS = intArrayOf(0xFFFF3B30.toInt(), 0xFFFF6A00.toInt(), 0xFFFFA800.toInt(), 0xFFFFE100.toInt(), 0xFFB5E61D.toInt(),
+        0xFF2EE66B.toInt(), 0xFF19D9C9.toInt(), 0xFF2FB5FF.toInt(), 0xFF5B7CFF.toInt(), 0xFFC15BFF.toInt())
+    private val EQ_IDS = intArrayOf(R.id.jE0, R.id.jE1, R.id.jE2, R.id.jE3, R.id.jE4, R.id.jE5, R.id.jE6, R.id.jE7, R.id.jE8, R.id.jE9)
+    private val BLOCKS = arrayOf("\u2581", "\u2582", "\u2583", "\u2584", "\u2585", "\u2586", "\u2587", "\u2588")
 
     fun title(i: BatteryInfo?): String =
         if (i == null) "jholy2" else "jholy2 • " + i.percent + "%" +
@@ -96,18 +103,20 @@ object NotificationHelper {
         return b.build()
     }
 
-    /** Mode Jeduk: Custom View yang ganti warna tiap ketukan saat musik jalan. */
-    fun buildJeduk(ctx: Context, info: BatteryInfo?, step: Int): Notification {
+    /** Mode Jeduk: Custom View dengan 10 batang equalizer berwarna; latar berganti warna tiap dentuman bass. */
+    fun buildJeduk(ctx: Context, info: BatteryInfo?, step: Int, lv: IntArray?): Notification {
         val col = BEAT_COLORS[step % BEAT_COLORS.size]
+        val bg = Color.rgb((Color.red(col) * 0.38f).toInt(), (Color.green(col) * 0.38f).toInt(), (Color.blue(col) * 0.38f).toInt())
         val rv = RemoteViews(ctx.packageName, R.layout.notif_jeduk)
-        rv.setInt(R.id.jRoot, "setBackgroundColor", col)
-        val n = 1 + (step * 3) % 7
-        val bar = "■".repeat(n) + "□".repeat(7 - n)
-        val dots = (0 until 4).joinToString(" ") { if (it == step % 4) "●" else "■" }
+        rv.setInt(R.id.jRoot, "setBackgroundColor", bg)
+        for (k in EQ_IDS.indices) {
+            val level = if (lv != null && k < lv.size) lv[k] else (step * 3 + k * 5 + k * k) % 8
+            rv.setTextViewText(EQ_IDS[k], BLOCKS[level.coerceIn(0, 7)])
+            rv.setTextColor(EQ_IDS[k], BAND_COLORS[k % BAND_COLORS.size])
+        }
         val word = if (step % 2 == 0) "DUG!" else "jeduk"
-        rv.setTextViewText(R.id.jTitle, BEAT_EMOJI[step % BEAT_EMOJI.size] + " " + word + " • " + title(info))
-        rv.setTextViewText(R.id.jBar, bar + "   " + dots)
-        rv.setTextViewText(R.id.jSub, line2(info))
+        val sisa = if (info != null && !info.charging && info.remainingHours >= 0f) " \u2022 \u00B1" + fmt5(info.remainingHours) else ""
+        rv.setTextViewText(R.id.jTitle, BEAT_EMOJI[step % BEAT_EMOJI.size] + " " + word + " " + title(info) + sisa)
         val b = builder(ctx)
             .setContentTitle(title(info))
             .setContentText(line2(info))

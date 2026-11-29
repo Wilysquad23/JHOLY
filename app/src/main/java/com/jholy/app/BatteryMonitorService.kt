@@ -47,6 +47,8 @@ class BatteryMonitorService : Service() {
     private var avgBass = 0f
     private var lastBeatAt = 0L
     private var lastDraw = 0L
+    private val levels = IntArray(10)
+    private var peak = 1f
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context?, i: Intent?) {
@@ -97,15 +99,33 @@ class BatteryMonitorService : Service() {
     private fun draw() {
         if (cur == null) cur = ChargingHelper.read(this)
         jedukShown = true
-        step++
         lastDraw = SystemClock.elapsedRealtime()
-        nm().notify(NotificationHelper.ID, NotificationHelper.buildJeduk(this, cur, step))
+        nm().notify(NotificationHelper.ID, NotificationHelper.buildJeduk(this, cur, step, if (vizOk) levels else null))
     }
 
     /** Sinkron ke lagu: deteksi dentuman bass (43-170 Hz) dari output audio. Maksimal ~4 update per detik. */
     private fun onFft(fft: ByteArray) {
         try {
-            if (!musicNow || fft.size < 12) return
+            if (!musicNow || fft.size < 64) return
+            val edges = intArrayOf(1, 2, 4, 7, 12, 20, 35, 60, 100, 180, 350)
+            val maxBin = fft.size / 2 - 1
+            var mx = 0f
+            val mag = FloatArray(10)
+            for (b in 0 until 10) {
+                var sum = 0f; var cnt = 0
+                var k = edges[b]
+                while (k < edges[b + 1] && k <= maxBin) {
+                    val re = fft[2 * k].toInt(); val im = fft[2 * k + 1].toInt()
+                    sum += Math.sqrt((re * re + im * im).toDouble()).toFloat(); cnt++; k++
+                }
+                mag[b] = if (cnt > 0) sum / cnt else 0f
+                if (mag[b] > mx) mx = mag[b]
+            }
+            peak = maxOf(peak * 0.995f, mx, 8f)
+            for (b in 0 until 10) {
+                val nl = (mag[b] / peak * 7.6f).toInt().coerceIn(0, 7)
+                levels[b] = if (nl >= levels[b]) nl else maxOf(nl, levels[b] - 1)
+            }
             var e = 0f
             for (k in 1..4) {
                 val re = fft[2 * k].toInt(); val im = fft[2 * k + 1].toInt()
@@ -113,7 +133,10 @@ class BatteryMonitorService : Service() {
             }
             avgBass = if (avgBass == 0f) e else avgBass * 0.92f + e * 0.08f
             val now = SystemClock.elapsedRealtime()
-            if (e > avgBass * 1.25f && e > 12f && now - lastBeatAt > 220) { lastBeatAt = now; draw() }
+            if (e > avgBass * 1.25f && e > 12f && now - lastBeatAt > 220) {
+                lastBeatAt = now; step++
+                if (now - lastDraw >= 200) draw()
+            }
         } catch (ex: Exception) { Crash.record(this, ex) }
     }
 
@@ -153,10 +176,10 @@ class BatteryMonitorService : Service() {
                 musicNow = music
                 if (music) {
                     startViz()
-                    if (!vizOk) { draw(); h.postDelayed(this, 280); return }
+                    if (!vizOk) { step++; draw(); h.postDelayed(this, 280); return }
                     val now = SystemClock.elapsedRealtime()
-                    if (!jedukShown || now - lastDraw > 1500) draw()
-                    h.postDelayed(this, 400)
+                    if (!jedukShown || now - lastDraw >= 240) draw()
+                    h.postDelayed(this, 250)
                     return
                 }
                 stopViz()

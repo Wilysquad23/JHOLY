@@ -46,7 +46,7 @@ object Crash {
 }
 
 object Cfg {
-    const val VERSION = "3.0.1"
+    const val VERSION = "3.1.0"
     const val BASE_SOT = 322
     val modeNames = arrayOf("Hemat Normal", "Hemat Ekstra", "Ultra Hemat")
     val modeBonus = intArrayOf(0, 160, 310)
@@ -222,6 +222,7 @@ object Tracker {
         }
         Calib.update(c, i.percent, i.charging)
         Samples.record(c, i)
+        if (i.percent >= 100) P.putLong(c, "fullAt", System.currentTimeMillis())
         if (P.bool(c, "modeOn", false) && P.bool(c, "auto", false)) {
             val d = if (i.percent <= 20) 2 else if (i.percent <= 50) 1 else 0
             if (d != P.int(c, "mode", 0)) { P.putInt(c, "mode", d); ModeManager.apply(c, true, d) }

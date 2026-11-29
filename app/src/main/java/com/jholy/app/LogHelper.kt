@@ -13,6 +13,7 @@ import android.os.Build
 import android.os.Environment
 import android.os.PowerManager
 import android.provider.MediaStore
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -63,10 +64,17 @@ object LogHelper {
             sb.append("Health 6 bulan terakhir (%): ").append(History.last6(c).joinToString(", ")).append("\n")
         } catch (e: Exception) { sb.append("Profil: gagal baca ").append(e.message).append("\n") }
         try {
-            val apps = UsageStatsHelper.all(c)
-            val tot = apps.sumOf { it.ms }
-            sb.append("SOT hari ini: ").append(UsageStatsHelper.fmt(tot)).append(". Aplikasi teratas:\n")
-            apps.take(10).forEach { sb.append("  - ").append(it.label).append(" (").append(it.pkg).append("): ").append(UsageStatsHelper.fmt(it.ms)).append("\n") }
+            val ud = UsageStatsHelper.read(c, UsageStatsHelper.startOfDay())
+            sb.append("SOT hari ini: layar menyala ").append(UsageStatsHelper.fmt(ud.screenMs))
+                .append(", jumlah per aplikasi ").append(UsageStatsHelper.fmt(ud.apps.sumOf { it.ms })).append("\n")
+            val full = P.long(c, "fullAt", 0L)
+            if (full > 0L) {
+                val uf = UsageStatsHelper.read(c, full)
+                sb.append("SOT sejak terakhir penuh (").append(SimpleDateFormat("dd/MM HH:mm", Locale.US).format(Date(full)))
+                    .append("): layar menyala ").append(UsageStatsHelper.fmt(uf.screenMs)).append("\n")
+            }
+            sb.append("Aplikasi teratas hari ini:\n")
+            ud.apps.take(10).forEach { sb.append("  - ").append(it.label).append(" (").append(it.pkg).append("): ").append(UsageStatsHelper.fmt(it.ms)).append("\n") }
         } catch (e: Exception) { sb.append("SOT: gagal baca ").append(e.message).append("\n") }
         sb.append("\n-- Peristiwa service (terbaru di bawah) --\n")
         sb.append(P.str(c, "dbg", "(kosong)")).append("\n")
@@ -83,6 +91,22 @@ object LogHelper {
         "2. Aplikasi mana yang paling boros dan apa yang sebaiknya saya lakukan?\n" +
         "3. Langkah pengaturan OriginOS/Android yang tepat, berurutan, untuk memperbaikinya.\n" +
         "4. Kalau ada baris 'viz:' di peristiwa service, jelaskan apakah sinkron musik jalan.\n\n" + text(c)
+
+    /** Hapus riwayat log di aplikasi dan semua file di Download/JHOLY_LOGS. Mengembalikan jumlah file yang terhapus. */
+    fun clearAll(c: Context): Int {
+        P.putStr(c, "dbg", ""); P.putStr(c, "lastErr", "")
+        var n = 0
+        try {
+            n += c.contentResolver.delete(MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                MediaStore.MediaColumns.RELATIVE_PATH + " LIKE ?", arrayOf("Download/JHOLY_LOGS%"))
+        } catch (e: Exception) {}
+        try {
+            val d = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "JHOLY_LOGS")
+            val l = d.listFiles()
+            if (l != null) for (f in l) { if (f.delete()) n++ }
+        } catch (e: Exception) {}
+        return n
+    }
 
     /** Simpan ke Download/JHOLY_LOGS/ (tanpa izin tambahan, lewat MediaStore). */
     fun saveDownload(c: Context, text: String): String {
