@@ -130,16 +130,16 @@ class MainActivity : Activity() {
             val bars = ins.getInsets(WindowInsetsCompat.Type.systemBars())
             v.setPadding(bars.left, bars.top, bars.right, bars.bottom); WindowInsetsCompat.CONSUMED
         }
-        buildCat()
+        safe { buildCat() }
         buildNav()
         val root = content
-        content = pages[0]; buildHero(); buildSot(); buildDoctor(); buildCrash(); buildSetup()
-        content = pages[1]; buildMode(); buildSleep(); buildScreen(); buildNotif()
-        content = pages[2]; buildEq(); buildAudio()
-        content = pages[3]; buildHealth(); buildChart()
-        content = pages[4]; buildTabs(); buildLog()
+        content = pages[0]; safe { buildHero() }; safe { buildSot() }; safe { buildDoctor() }; safe { buildCrash() }; safe { buildSetup() }
+        content = pages[1]; safe { buildMode() }; safe { buildSleep() }; safe { buildScreen() }; safe { buildNotif() }
+        content = pages[2]; safe { buildEq() }; safe { buildAudio() }
+        content = pages[3]; safe { buildHealth() }; safe { buildChart() }
+        content = pages[4]; safe { buildTabs() }; safe { buildLog() }
         content = LinearLayout(this)
-        buildDevice(); buildCalibration(); buildNet(); buildTyping(); buildTest(); buildApk()
+        safe { buildDevice() }; safe { buildCalibration() }; safe { buildNet() }; safe { buildTyping() }; safe { buildTest() }; safe { buildApk() }
         content = root
         showPage(P.int(this, "page", 0).coerceIn(0, 4), false)
         if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
@@ -977,7 +977,7 @@ class MainActivity : Activity() {
     private fun buildSot() {
         val (c, tag) = ensure(content, "CEK SOT AKURAT", "Screen On Time", "")
         sTag = tag; tag.text = "Belum Dicek"; tag.setTextColor(u.green)
-        sDesc = c.getChildAt(c.childCount - 1) as TextView
+        sDesc = (c.getChildAt(0) as? TextView) ?: u.tv("", 12f, u.grey).also { c.addView(it) }
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         fun tile(l: String, col: Int): TextView {
             val bx = u.box(null, col, 10, 16, 10); bx.addView(u.tv(l, 11f, u.grey)); val v = u.tv("", 15f, Color_WHITE, true); bx.addView(v)
@@ -1317,6 +1317,7 @@ class MainActivity : Activity() {
         catTv.text = catStatus(on)
         sysInfo.text = "Penghemat Baterai sistem: " + (if (ModeManager.sysSaverOn(this)) "ON" else "OFF") +
             (if (ModeManager.hasSecure(this)) " \u2022 ikut tombol ini" else " \u2022 belum bisa diatur dari sini (butuh izin khusus, lihat README)")
+        sDesc.visibility = View.VISIBLE
         sDesc.text = "Dihitung dari sisa baterai $pct%, total boros " + Math.round(100f - limShare) + "%, dan mode " + Cfg.modeNames[mode] + "."
         sUsed.text = Est.fmt(e.used); sRem.text = Est.fmt(e.rem); sTot.text = Est.fmt(e.total)
         val up = if (e.total > 0) e.used * 100 / e.total else 0

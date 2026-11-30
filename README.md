@@ -105,3 +105,6 @@ Atur baterai jholy2 ke **Tanpa batasan**, izinkan **Mulai otomatis**, kunci apli
 
 ## v3.6.2
 - Susunan ulang: Beranda (baterai, SOT, Dokter HP, Setup), Hemat, Audio (EQ live, Audio Cerdas, timer), Baterai (health, grafik), Alat (aplikasi, pembersih, log).
+
+## v3.6.3
+- Perbaikan crash saat dibuka (kartu SOT salah menebak anak view). Tiap kartu dibangun terlindungi agar satu error tidak menutup aplikasi.

@@ -9,8 +9,8 @@ android {
         applicationId = "com.jholy2.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 24
-        versionName = "3.6.2"
+        versionCode = 25
+        versionName = "3.6.3"
     }
     signingConfigs {
         getByName("debug") {

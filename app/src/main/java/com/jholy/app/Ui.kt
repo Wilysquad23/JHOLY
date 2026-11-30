@@ -48,7 +48,7 @@ class Ui(val c: Context) {
         val arrow = tv("\u25BE", 16f, grey, true).apply { setPadding(dp(12), 0, 0, 0) }
         head.addView(arrow)
         val body = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), 0, dp(18), dp(18)) }
-        if (desc.isNotEmpty()) body.addView(tv(desc, 12f, grey).apply { setPadding(0, 0, 0, dp(4)) })
+        body.addView(tv(desc, 12f, grey).apply { setPadding(0, 0, 0, dp(4)); if (desc.isEmpty()) visibility = android.view.View.GONE })
         var open = P.bool(c, "sec_" + key, defOpen)
         fun render() { body.visibility = if (open) android.view.View.VISIBLE else android.view.View.GONE; arrow.text = if (open) "\u25BE" else "\u25B8" }
         render()
