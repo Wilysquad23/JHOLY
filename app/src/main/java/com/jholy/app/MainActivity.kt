@@ -117,6 +117,7 @@ class MainActivity : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         u = Ui(this)
+        if (P.str(this, "errVer", "") != Cfg.VERSION) { P.putStr(this, "lastErr", ""); P.putStr(this, "errVer", Cfg.VERSION) }
         scroll = ScrollView(this).apply { setBackgroundColor(u.bg); isVerticalScrollBarEnabled = false }
         content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(u.dp(16), u.dp(12), u.dp(16), u.dp(28)) }
         scroll.addView(content)
@@ -733,7 +734,7 @@ class MainActivity : Activity() {
             scanMsg.text = "Memindai..."; loadUsage(); renderApps()
             val n = apps.count { share(it) >= 10f }
             scanMsg.text = if (!UsageStatsHelper.hasPermission(this)) "Izin Akses Penggunaan belum aktif" else "Scan selesai \u2022 " + apps.size + " aplikasi \u2022 " + n + " terdeteksi boros"
-        }.apply { background = u.rr(android.graphics.Color.parseColor("#10131A"), 14) })
+        }.apply { background = u.rr(android.graphics.Color.parseColor("#10131A"), 14, u.blue); setTextColor(u.blue) })
         scanMsg = u.tv("Scan langsung \u2014 tanpa delay. Tidak mengubah aplikasi asli di HP kamu.", 12f, Color_WHITE); c.addView(scanMsg)
     }
 
@@ -984,7 +985,7 @@ class MainActivity : Activity() {
             bx.layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { topMargin = u.dp(10); leftMargin = u.dp(3); rightMargin = u.dp(3) }
             row.addView(bx); return v
         }
-        sUsed = tile("TERPAKAI", u.inC); sRem = tile("SISA SOT", u.blue); sTot = tile("TOTAL", u.inC); c.addView(row)
+        sUsed = tile("TERPAKAI", u.inC); sRem = tile("SISA SOT", u.inC); sRem.setTextColor(u.blue); sTot = tile("TOTAL", u.inC); c.addView(row)
         sBar = u.bar(); c.addView(sBar); sMsg = u.tv("", 12f, u.grey); c.addView(sMsg)
         val w0 = u.btn("Hari ini", false) { P.putInt(this, "sotWin", 0); sTag.text = "Dihitung ulang"; loadUsage(); renderApps(); refresh() }
         val w1 = u.btn("Sejak terakhir penuh", false) { P.putInt(this, "sotWin", 1); sTag.text = "Dihitung ulang"; loadUsage(); renderApps(); refresh() }

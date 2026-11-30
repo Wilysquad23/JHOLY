@@ -108,3 +108,6 @@ Atur baterai jholy2 ke **Tanpa batasan**, izinkan **Mulai otomatis**, kunci apli
 
 ## v3.6.3
 - Perbaikan crash saat dibuka (kartu SOT salah menebak anak view). Tiap kartu dibangun terlindungi agar satu error tidak menutup aplikasi.
+
+## v3.6.4
+- Rapikan kontras: tombol Scan & tile SISA SOT terbaca; error lama dibersihkan otomatis tiap versi baru.

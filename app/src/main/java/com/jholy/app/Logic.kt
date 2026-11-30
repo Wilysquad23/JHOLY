@@ -46,7 +46,7 @@ object Crash {
 }
 
 object Cfg {
-    const val VERSION = "3.6.3"
+    const val VERSION = "3.6.4"
     const val BASE_SOT = 322
     val modeNames = arrayOf("Hemat Normal", "Hemat Ekstra", "Ultra Hemat")
     val modeBonus = intArrayOf(0, 160, 310)
