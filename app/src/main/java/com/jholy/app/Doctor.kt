@@ -72,7 +72,7 @@ object Doctor {
             else if (v != null) add(0, "Visualizer musik aktif")
         } catch (_: Exception) {}
         if (AudioBrain.enabled(c)) {
-            if (P.str(c, "audioEq", "") == "gagal") add(1, "EQ Audio Cerdas gagal dipasang", "Equalizer sistem ditolak HP ini; deteksi tetap jalan tapi suara tidak berubah.")
+            if (P.str(c, "audioEq", "") != "ok") add(1, "EQ Audio Cerdas belum menyentuh suara", "Belum ada pemutar yang mengumumkan sesi audio. Coba Spotify/VLC/Poweramp/Musicolet; YouTube umumnya tidak didukung.")
             else add(0, "Audio Cerdas aktif (" + AudioBrain.DEV[AudioBrain.dev] + ")")
         }
         if (P.str(c, "lastErr", "").isNotEmpty()) add(2, "Ada error tercatat", "Simpan/bagikan log supaya penyebabnya bisa dilacak.")

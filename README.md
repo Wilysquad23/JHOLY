@@ -95,3 +95,13 @@ Atur baterai jholy2 ke **Tanpa batasan**, izinkan **Mulai otomatis**, kunci apli
 - Audio Cerdas (dari jholy-audio-plugin): EQ otomatis per perangkat+genre, 5 slider, belajar selera, timer tidur musik.
 - Pembersih: diagnosis alasan cache 0 KB, QUERY_ALL_PACKAGES, cari file terbesar, unduhan tak selesai.
 - Tombol Analisis AI dibuang.
+
+## v3.6.0
+- Tampilan dirombak: navigasi bawah, header baru, kartu bisa dilipat, tipografi dan jarak dirapikan. Update menimpa versi lama (applicationId & keystore sama, versionCode 22).
+
+## v3.6.1
+- EQ jujur: dipasang per sesi audio pemutar (pengumuman + pemantauan), bukan sesi global yang diabaikan Android. Status menyebut BELUM/AKTIF apa adanya.
+- Visualizer jalan juga saat jeduk mati selama aplikasi terbuka atau Audio Cerdas aktif.
+
+## v3.6.2
+- Susunan ulang: Beranda (baterai, SOT, Dokter HP, Setup), Hemat, Audio (EQ live, Audio Cerdas, timer), Baterai (health, grafik), Alat (aplikasi, pembersih, log).

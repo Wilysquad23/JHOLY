@@ -122,11 +122,12 @@ class BatteryMonitorService : Service() {
         for (b in 0 until 10) hold[b] = levels[b]
     }
 
-    private val drawNow = Runnable { drawQueued = false; if (musicNow && vizOk) draw() }
+    @Volatile private var drawOk = false
+    private val drawNow = Runnable { drawQueued = false; if (drawOk && musicNow && vizOk) draw() }
 
     /** Maksimal ~4 gambar per detik (batas laju notifikasi Android), tetapi dentuman langsung memicu gambar berikutnya. */
     private fun requestDraw() {
-        if (!musicNow || !vizOk) return
+        if (!drawOk || !musicNow || !vizOk) return
         val wait = 200 - (SystemClock.elapsedRealtime() - lastDraw)
         if (wait <= 0) draw() else if (!drawQueued) { drawQueued = true; h.postDelayed(drawNow, wait) }
     }
@@ -230,12 +231,23 @@ class BatteryMonitorService : Service() {
             try {
                 sleepTick()
                 val sleeping = SleepGuard.active(this@BatteryMonitorService)
-                val on = jedukOn() && P.bool(this@BatteryMonitorService, "notifOn", true) && !sleeping
-                val music = on && musicOn()
-                musicNow = music
-                if (music) {
+                val svc = this@BatteryMonitorService
+                val on = jedukOn() && P.bool(svc, "notifOn", true) && !sleeping
+                val ui = P.bool(svc, "uiVisible", false)
+                val aud = AudioBrain.enabled(svc) && !sleeping
+                val playing = musicOn()
+                val music = on && playing
+                val wantViz = playing && (on || ui || aud)
+                musicNow = wantViz
+                drawOk = music
+                if (wantViz) {
                     startViz()
                     if (overlayWanted()) showOverlay() else hideOverlay()
+                    if (!music) {
+                        if (jedukShown) { jedukShown = false; update(true) }
+                        h.postDelayed(this, 1000)
+                        return
+                    }
                     if (!vizOk) { step++; draw(); h.postDelayed(this, 280); return }
                     if (!jedukShown) draw()
                     h.postDelayed(this, 450)
@@ -245,7 +257,7 @@ class BatteryMonitorService : Service() {
                 stopViz()
                 AudioBrain.musicOff()
                 if (jedukShown) { jedukShown = false; update(true) }
-                if (on) h.postDelayed(this, 2000) else if (sleeping) h.postDelayed(this, 120_000)
+                if (on || ui || aud) h.postDelayed(this, 2000) else if (sleeping) h.postDelayed(this, 120_000)
             } catch (e: Exception) {
                 Crash.record(this@BatteryMonitorService, e)
                 h.postDelayed(this, 2000)

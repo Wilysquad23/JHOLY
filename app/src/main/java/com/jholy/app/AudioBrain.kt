@@ -1,20 +1,33 @@
 package com.jholy.app
 
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.media.AudioPlaybackConfiguration
+import android.media.audiofx.AudioEffect
 import android.media.audiofx.BassBoost
 import android.media.audiofx.Equalizer
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.view.KeyEvent
 
+/** Menerima pengumuman sesi audio dari pemutar musik (cara resmi aplikasi equalizer bekerja). */
+class EffectReceiver : BroadcastReceiver() {
+    override fun onReceive(c: Context, i: Intent) { AudioBrain.onSessionIntent(c, i) }
+}
+
 /**
  * Audio Cerdas (dipelajari dari jholy-audio-plugin): EQ otomatis menurut perangkat keluaran (TWS / kabel / speaker)
  * dan genre yang dikenali dari spektrum musik, plus belajar selera dan timer tidur musik.
- * Ditulis ulang tanpa Compose/DataStore agar menyatu dengan jholy2.
+ *
+ * PENTING: Android modern mengabaikan efek pada sesi global (0). EQ hanya mengubah suara kalau dipasang pada sesi audio
+ * milik pemutar. Sesi didapat dari (1) pengumuman pemutar (OPEN_AUDIO_EFFECT_CONTROL_SESSION) dan (2) pemantauan pemutaran.
  */
 object AudioBrain {
     const val TWS = 0; const val WIRED = 1; const val SPEAKER = 2; const val UNK = 3
@@ -34,13 +47,17 @@ object AudioBrain {
     private val SPK_BASS = Preset("Speaker Bass Aman", intArrayOf(-1, 2, 1, 3, 1), 0)
     private val SPK_VOC = Preset("Speaker Vokal Jelas", intArrayOf(-2, 1, 3, 4, 2), 0)
 
+    private class Fx(val eq: Equalizer, val bb: BassBoost?)
+
     @Volatile var dev = UNK
     @Volatile var genre = G_UNK
     @Volatile var manual: IntArray? = null
     private var started = false
     private var app: Context? = null
-    private var eq: Equalizer? = null
-    private var bb: BassBoost? = null
+    private val fx = HashMap<Int, Fx>()
+    private val who = HashMap<Int, String>()
+    private var globalState = "belum dicoba"
+    private var reflectState = "belum dicoba"
     private var lastLog = ""
     private val votes = IntArray(5)
     private var nVotes = 0
@@ -52,9 +69,44 @@ object AudioBrain {
         override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>?) { devChanged() }
     }
 
+    private val rx = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) { onSessionIntent(c, i) }
+    }
+
+    private val pb = object : AudioManager.AudioPlaybackCallback() {
+        override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>?) {
+            val a = app ?: return
+            if (configs == null) return
+            for (cfg in configs) {
+                try {
+                    val m = cfg.javaClass.getMethod("getClientAudioSessionId")
+                    val sid = m.invoke(cfg) as Int
+                    if (reflectState != "ok") { reflectState = "ok"; Dbg.add(a, "audio: baca sesi pemutaran OK (sid=" + sid + ")") }
+                    if (sid > 0 && !fx.containsKey(sid)) openSession(a, sid, "pemutar", "pantau")
+                } catch (e: Throwable) {
+                    if (reflectState == "belum dicoba") { reflectState = "ditolak"; Dbg.add(a, "audio: baca sesi pemutaran ditolak sistem (" + e.javaClass.simpleName + ")") }
+                    return
+                }
+            }
+        }
+    }
+
     private fun devChanged() { try { app?.let { dev = detect(it); refresh(it) } } catch (_: Exception) {} }
 
     fun enabled(c: Context) = P.bool(c, "audioOn", false)
+
+    fun onSessionIntent(c: Context, i: Intent) {
+        try {
+            if (!enabled(c)) return
+            val sid = i.getIntExtra(AudioEffect.EXTRA_AUDIO_SESSION, -1)
+            val pkg = i.getStringExtra(AudioEffect.EXTRA_PACKAGE_NAME) ?: "?"
+            if (sid <= 0) return
+            if (i.action == AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION) {
+                if (!started) start(c)
+                openSession(c.applicationContext, sid, pkg, "pengumuman")
+            } else if (i.action == AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION) closeSession(c.applicationContext, sid)
+        } catch (e: Exception) { Crash.record(c, e) }
+    }
 
     fun detect(c: Context): Int {
         return try {
@@ -74,25 +126,39 @@ object AudioBrain {
     fun start(c: Context) {
         if (started) return
         try {
-            app = c.applicationContext
+            val a = c.applicationContext
+            app = a
             started = true
-            (app!!.getSystemService(Context.AUDIO_SERVICE) as AudioManager).registerAudioDeviceCallback(cb, Handler(Looper.getMainLooper()))
-            dev = detect(app!!)
-            refresh(app!!)
+            val am = a.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            val hd = Handler(Looper.getMainLooper())
+            am.registerAudioDeviceCallback(cb, hd)
+            try { am.registerAudioPlaybackCallback(pb, hd) } catch (_: Exception) {}
+            val f = IntentFilter().apply {
+                addAction(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION)
+                addAction(AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION)
+            }
+            if (Build.VERSION.SDK_INT >= 33) a.registerReceiver(rx, f, Context.RECEIVER_EXPORTED) else a.registerReceiver(rx, f)
+            dev = detect(a)
+            refresh(a)
         } catch (e: Exception) { Crash.record(c, e) }
     }
 
     fun stop(c: Context) {
-        try { (c.applicationContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager).unregisterAudioDeviceCallback(cb) } catch (_: Exception) {}
+        val a = c.applicationContext
+        try {
+            val am = a.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            am.unregisterAudioDeviceCallback(cb)
+            am.unregisterAudioPlaybackCallback(pb)
+        } catch (_: Exception) {}
+        try { a.unregisterReceiver(rx) } catch (_: Exception) {}
         started = false
         release()
-        P.putStr(c, "audioStatus", "")
+        P.putStr(a, "audioStatus", "")
     }
 
     @Synchronized private fun release() {
-        try { eq?.release() } catch (_: Exception) {}
-        try { bb?.release() } catch (_: Exception) {}
-        eq = null; bb = null
+        for (e in fx.values) { try { e.eq.release() } catch (_: Exception) {}; try { e.bb?.release() } catch (_: Exception) {} }
+        fx.clear(); who.clear()
     }
 
     fun base(d: Int, g: Int): Preset {
@@ -118,36 +184,68 @@ object AudioBrain {
         return IntArray(5) { (b[it] + Math.round(o[it])).coerceIn(-6, 6) }
     }
 
-    @Synchronized private fun applyEq(bands: IntArray, bass: Int): String {
-        return try {
-            if (eq == null) {
-                eq = Equalizer(0, 0).also { it.setEnabled(true) }
-                try { bb = BassBoost(0, 0).also { it.setEnabled(true) } } catch (_: Exception) {}
-            }
-            val e = eq ?: return "gagal"
-            val r = e.bandLevelRange
-            for (i in 0 until e.numberOfBands.toInt()) {
-                val hz = e.getCenterFreq(i.toShort()) / 1000
-                val g = if (hz < 120) 0 else if (hz < 500) 1 else if (hz < 2000) 2 else if (hz < 6000) 3 else 4
-                e.setBandLevel(i.toShort(), (bands[g] * 100).coerceIn(r[0].toInt(), r[1].toInt()).toShort())
-            }
-            try { if (bb?.strengthSupported == true) bb?.setStrength(bass.toShort()) } catch (_: Exception) {}
-            "aktif (" + e.numberOfBands + " band)"
-        } catch (ex: Exception) { release(); "gagal: " + ex.javaClass.simpleName }
+    private fun setBands(f: Fx, bands: IntArray, bass: Int) {
+        val e = f.eq
+        val r = e.bandLevelRange
+        for (i in 0 until e.numberOfBands.toInt()) {
+            val hz = e.getCenterFreq(i.toShort()) / 1000
+            val g = if (hz < 120) 0 else if (hz < 500) 1 else if (hz < 2000) 2 else if (hz < 6000) 3 else 4
+            e.setBandLevel(i.toShort(), (bands[g] * 100).coerceIn(r[0].toInt(), r[1].toInt()).toShort())
+        }
+        try { if (f.bb?.strengthSupported == true) f.bb?.setStrength(bass.toShort()) } catch (_: Exception) {}
     }
 
-    fun refresh(c: Context) {
+    @Synchronized fun openSession(c: Context, sid: Int, pkg: String, src: String) {
+        try {
+            if (!enabled(c)) return
+            fx[sid]?.let { try { it.eq.release() } catch (_: Exception) {}; try { it.bb?.release() } catch (_: Exception) {} }
+            val e = Equalizer(0, sid); e.setEnabled(true)
+            var b: BassBoost? = null
+            try { b = BassBoost(0, sid); b.setEnabled(true) } catch (_: Exception) {}
+            val f = Fx(e, b)
+            fx[sid] = f; who[sid] = pkg
+            if (fx.size > 10) { val old = fx.keys.first { it != sid }; closeSession(c, old) }
+            setBands(f, currentBands(c), base(dev, genre).bass)
+            Dbg.add(c, "audio: EQ terpasang di sesi " + sid + " (" + pkg + ", " + src + ")")
+            refresh(c)
+        } catch (ex: Exception) {
+            Dbg.add(c, "audio: gagal pasang EQ sesi " + sid + " (" + ex.javaClass.simpleName + ": " + ex.message + ")")
+        }
+    }
+
+    @Synchronized fun closeSession(c: Context, sid: Int) {
+        val f = fx.remove(sid) ?: return
+        who.remove(sid)
+        try { f.eq.release() } catch (_: Exception) {}
+        try { f.bb?.release() } catch (_: Exception) {}
+        refresh(c)
+    }
+
+    /** Percobaan sesi global (0): hampir selalu diabaikan Android baru, hanya dicatat untuk diagnosis. */
+    private fun tryGlobal(c: Context) {
+        if (globalState != "belum dicoba") return
+        try { val e = Equalizer(0, 0); e.setEnabled(false); e.release(); globalState = "dibuat tapi diabaikan sistem" }
+        catch (ex: Exception) { globalState = "ditolak (" + ex.javaClass.simpleName + ")" }
+        Dbg.add(c, "audio: sesi global " + globalState)
+    }
+
+    @Synchronized fun refresh(c: Context) {
         try {
             val a = c.applicationContext
             if (!enabled(a)) { release(); P.putStr(a, "audioStatus", ""); return }
+            tryGlobal(a)
             val pr = base(dev, genre)
             val bands = currentBands(a)
-            val st = applyEq(bands, pr.bass)
+            val dead = ArrayList<Int>()
+            for ((sid, f) in fx) { try { setBands(f, bands, pr.bass) } catch (_: Exception) { dead.add(sid) } }
+            for (sid in dead) { fx.remove(sid); who.remove(sid) }
             val n = tasteCount(a)
-            val line = DEV[dev] + " • " + GEN[genre] + " • " + (if (manual != null) "Manual" else pr.name + (if (n > 0) " + selera (" + n + "x)" else ""))
-            P.putStr(a, "audioStatus", line + "\nEqualizer: " + st)
-            P.putStr(a, "audioEq", if (st.startsWith("aktif")) "ok" else "gagal")
-            if (line != lastLog) { lastLog = line; Dbg.add(a, "audio: " + line + " eq=" + st) }
+            val line = DEV[dev] + " \u2022 " + GEN[genre] + " \u2022 " + (if (manual != null) "Manual" else pr.name + (if (n > 0) " + selera (" + n + "x)" else ""))
+            val st = if (fx.isNotEmpty()) "AKTIF di " + fx.size + " sesi pemutar (" + who.values.distinct().joinToString(", ") + ")"
+                else "BELUM mengubah suara \u2014 belum ada pemutar yang mengumumkan sesi audio. Pemutar seperti Spotify, VLC, Poweramp, Musicolet, atau Samsung Music biasanya mengumumkan; YouTube/Chrome umumnya tidak."
+            P.putStr(a, "audioStatus", line + "\nEQ: " + st)
+            P.putStr(a, "audioEq", if (fx.isNotEmpty()) "ok" else "belum")
+            if (line != lastLog) { lastLog = line; Dbg.add(a, "audio: " + line + " sesi=" + fx.size + " global=" + globalState + " pantau=" + reflectState) }
         } catch (e: Exception) { Crash.record(c, e) }
     }
 

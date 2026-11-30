@@ -57,6 +57,7 @@ class MainActivity : Activity() {
     private val pages = ArrayList<LinearLayout>()
     private val navBtns = ArrayList<Button>()
     private lateinit var navRow: LinearLayout
+    private lateinit var bottomBar: LinearLayout
     private lateinit var setupBox: LinearLayout
     private lateinit var setupTag: TextView
     private var lastSetupSig = ""
@@ -116,21 +117,27 @@ class MainActivity : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         u = Ui(this)
-        scroll = ScrollView(this).apply { setBackgroundColor(u.bg) }
-        content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(u.dp(14), u.dp(14), u.dp(14), u.dp(40)) }
-        scroll.addView(content); setContentView(scroll)
-        ViewCompat.setOnApplyWindowInsetsListener(scroll) { v, ins ->
+        scroll = ScrollView(this).apply { setBackgroundColor(u.bg); isVerticalScrollBarEnabled = false }
+        content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(u.dp(16), u.dp(12), u.dp(16), u.dp(28)) }
+        scroll.addView(content)
+        bottomBar = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = u.rr(u.card, 0) }
+        val rootLay = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(u.bg) }
+        rootLay.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        rootLay.addView(View(this).apply { setBackgroundColor(u.line) }, LinearLayout.LayoutParams(-1, 1))
+        rootLay.addView(bottomBar, LinearLayout.LayoutParams(-1, -2))
+        setContentView(rootLay)
+        ViewCompat.setOnApplyWindowInsetsListener(rootLay) { v, ins ->
             val bars = ins.getInsets(WindowInsetsCompat.Type.systemBars())
             v.setPadding(bars.left, bars.top, bars.right, bars.bottom); WindowInsetsCompat.CONSUMED
         }
         buildCat()
         buildNav()
         val root = content
-        content = pages[0]; buildSetup(); buildEq(); buildAudio(); buildCrash(); buildHero(); buildSot()
+        content = pages[0]; buildHero(); buildSot(); buildDoctor(); buildCrash(); buildSetup()
         content = pages[1]; buildMode(); buildSleep(); buildScreen(); buildNotif()
-        content = pages[2]; buildHealth(); buildChart()
-        content = pages[3]; buildTabs()
-        content = pages[4]; buildDoctor(); buildLog()
+        content = pages[2]; buildEq(); buildAudio()
+        content = pages[3]; buildHealth(); buildChart()
+        content = pages[4]; buildTabs(); buildLog()
         content = LinearLayout(this)
         buildDevice(); buildCalibration(); buildNet(); buildTyping(); buildTest(); buildApk()
         content = root
@@ -141,6 +148,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        P.putBool(this, "uiVisible", true)
         ticks = 0; shownStep = -1
         val f = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(battReceiver, f, Context.RECEIVER_NOT_EXPORTED) else registerReceiver(battReceiver, f)
@@ -156,6 +164,7 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         super.onPause(); h.removeCallbacks(loop)
+        P.putBool(this, "uiVisible", false)
         try { unregisterReceiver(battReceiver) } catch (_: Exception) {}
     }
 
@@ -186,46 +195,44 @@ class MainActivity : Activity() {
     private val Color_WHITE = android.graphics.Color.WHITE
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
     private fun open(i: Intent) { try { startActivity(i) } catch (e: Exception) { toast("Tidak bisa membuka pengaturan") } }
-    private fun ensure(parent: LinearLayout, label: String, title: String, desc: String): Pair<LinearLayout, TextView> {
-        val c = u.box(parent)
-        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        top.addView(u.tv(label, 11f, u.blue, true), LinearLayout.LayoutParams(0, -2, 1f))
-        val tag = u.pill(""); top.addView(tag); c.addView(top)
-        c.addView(u.tv(title, 22f, Color_WHITE, true)); c.addView(u.tv(desc, 12f, u.grey))
-        return Pair(c, tag)
+    private fun ensure(parent: LinearLayout, label: String, title: String, desc: String, defOpen: Boolean = true): Pair<LinearLayout, TextView> {
+        val tag = TextView(this).apply { textSize = 11f; setTextColor(u.grey); setTypeface(typeface, android.graphics.Typeface.BOLD) }
+        val body = u.section(parent, label, title, label, tag, desc, defOpen)
+        return Pair(body, tag)
     }
 
     // ---------- Navigasi 5 halaman ----------
     private fun buildNav() {
-        val names = arrayOf("Beranda", "Hemat", "Baterai", "Aplikasi", "Log")
+        val names = arrayOf("Beranda", "Hemat", "Audio", "Baterai", "Alat")
+        val icons = arrayOf("\u2302", "\u263E", "\u266B", "\u26A1", "\u2699")
         navRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; background = u.rr(u.card, 22, u.line); setPadding(u.dp(4), u.dp(4), u.dp(4), u.dp(4))
+            orientation = LinearLayout.HORIZONTAL; setPadding(u.dp(8), u.dp(6), u.dp(8), u.dp(6))
         }
         for (i in names.indices) {
             val b = Button(this).apply {
-                text = names[i]; isAllCaps = false; textSize = 12f; setTextColor(Color_WHITE)
-                minHeight = 0; minimumHeight = 0; setPadding(0, 0, 0, 0)
+                text = icons[i] + "\n" + names[i]; isAllCaps = false; textSize = 11f; setTextColor(u.grey)
+                minHeight = 0; minimumHeight = 0; setPadding(0, u.dp(4), 0, u.dp(4)); setLineSpacing(0f, 0.95f)
                 setOnClickListener { showPage(i, true) }
             }
-            navBtns.add(b); navRow.addView(b, LinearLayout.LayoutParams(0, u.dp(42), 1f))
+            navBtns.add(b); navRow.addView(b, LinearLayout.LayoutParams(0, u.dp(52), 1f).apply { leftMargin = u.dp(2); rightMargin = u.dp(2) })
             pages.add(LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE })
         }
-        content.addView(navRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = u.dp(12) })
+        bottomBar.addView(navRow, LinearLayout.LayoutParams(-1, -2))
         for (p in pages) content.addView(p)
     }
 
     private fun showPage(i: Int, jump: Boolean) {
         for (k in pages.indices) pages[k].visibility = if (k == i) View.VISIBLE else View.GONE
-        for (k in navBtns.indices) { navBtns[k].background = if (k == i) u.rr(u.blue, 17) else u.rr(u.card, 17); navBtns[k].setTextColor(if (k == i) u.onAcc else Color_WHITE) }
+        for (k in navBtns.indices) { navBtns[k].background = if (k == i) u.rr(u.inC, 16, u.blue) else u.rr(u.card, 16); navBtns[k].setTextColor(if (k == i) u.blue else u.grey) }
         P.putInt(this, "page", i)
-        if (i == 4) try { renderDoctor() } catch (_: Exception) {}
-        if (jump) scroll.post { scroll.scrollTo(0, maxOf(navRow.top - u.dp(8), 0)) }
+        if (i == 0) try { renderDoctor() } catch (_: Exception) {}
+        if (jump) scroll.post { scroll.scrollTo(0, 0) }
     }
 
     // ---------- Pemeriksaan Setup ----------
     private fun buildSetup() {
         val (c, tag) = ensure(content, "PEMERIKSAAN SETUP", "Agar Penghemat Jalan Terus",
-            "Satu ketukan memperbaiki tiap item yang belum siap. Inilah penyebab utama penghemat mati sendiri di OriginOS.")
+            "Satu ketukan memperbaiki tiap item yang belum siap. Inilah penyebab utama penghemat mati sendiri di OriginOS.", false)
         setupTag = tag
         setupBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         c.addView(setupBox)
@@ -311,14 +318,16 @@ class MainActivity : Activity() {
 
     // ---------- Header kucing ----------
     private fun buildCat() {
-        val ink = android.graphics.Color.parseColor("#7A2E4A")
-        val c = u.box(content, android.graphics.Color.parseColor("#FFE3EC"), 16, 24, 0, android.graphics.Color.parseColor("#FFB6C9"))
-        c.gravity = android.view.Gravity.CENTER_HORIZONTAL
-        c.addView(TextView(this).apply { text = "\uD83D\uDC31"; textSize = 72f; gravity = android.view.Gravity.CENTER })
-        c.addView(u.tv("jholy2 - Si Kucing Hemat", 20f, ink, true).apply { gravity = android.view.Gravity.CENTER })
-        catTv = u.tv("", 13f, ink).apply { gravity = android.view.Gravity.CENTER }
+        val c = u.box(content, u.heroBg, 18, 26, 0, u.blue)
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
+        row.addView(TextView(this).apply { text = "\uD83D\uDC31"; textSize = 38f; setPadding(0, 0, u.dp(14), 0) })
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(u.tv("jholy2", 28f, u.blue, false).apply { typeface = android.graphics.Typeface.create("serif", android.graphics.Typeface.BOLD) })
+        col.addView(u.tv("Si Kucing Hemat \u2022 v" + Cfg.VERSION, 11f, u.grey))
+        row.addView(col, LinearLayout.LayoutParams(0, -2, 1f))
+        c.addView(row)
+        catTv = u.tv("", 13f, Color_WHITE).apply { setPadding(0, u.dp(10), 0, 0) }
         c.addView(catTv)
-        c.addView(u.tv("Pembersih & Detektor Boros Baterai", 11f, android.graphics.Color.parseColor("#A0566F")).apply { gravity = android.view.Gravity.CENTER })
         catTv.text = catStatus(P.bool(this, "modeOn", false))
     }
 
@@ -330,8 +339,7 @@ class MainActivity : Activity() {
     private lateinit var docScore: TextView
 
     private fun buildDoctor() {
-        val c = u.box(content, u.card, 16, 24, 12)
-        c.addView(u.tv("DOKTER HP \u2022 OTOMATIS", 11f, u.blue, true))
+        val c = u.section(content, "DOKTER HP \u2022 OTOMATIS", "Diagnosis HP", "doctor")
         docScore = u.tv("-", 34f, Color_WHITE, false); docScore.typeface = android.graphics.Typeface.create("serif", android.graphics.Typeface.NORMAL)
         c.addView(docScore)
         docBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }; c.addView(docBox)
@@ -553,9 +561,7 @@ class MainActivity : Activity() {
 
     // ---------- 3. Kartu baterai ----------
     private fun buildSleep() {
-        val c = u.box(content, u.card, 16, 24, 12)
-        c.addView(u.tv("MODE TIDUR", 11f, u.blue, true))
-        c.addView(u.tv("Hemat Saat Tidur", 20f, Color_WHITE, true))
+        val c = u.section(content, "MODE TIDUR", "Hemat Saat Tidur", "my1")
         val st = u.tv("", 12f, u.grey); val rep = u.tv("", 13f, u.green)
         lateinit var b1: Button; lateinit var b2: Button
         val render = {
@@ -585,9 +591,7 @@ class MainActivity : Activity() {
     private var screenRender: () -> Unit = {}
 
     private fun buildScreen() {
-        val c = u.box(content, u.card, 16, 24, 12)
-        c.addView(u.tv("LAYAR", 11f, u.blue, true))
-        c.addView(u.tv("Layar Mati Otomatis", 20f, Color_WHITE, true))
+        val c = u.section(content, "LAYAR", "Layar Mati Otomatis", "my2")
         val st = u.tv("", 12f, u.grey)
         val vals = intArrayOf(15000, 30000, 60000, 120000, 300000, 600000, 1800000, Int.MAX_VALUE)
         val names = arrayOf("15 dtk", "30 dtk", "1 mnt", "2 mnt", "5 mnt", "10 mnt", "30 mnt", "Tak pernah")
@@ -638,9 +642,7 @@ class MainActivity : Activity() {
     private var audioRender: () -> Unit = {}
 
     private fun buildAudio() {
-        val c = u.box(content, u.card, 16, 24, 12)
-        c.addView(u.tv("AUDIO CERDAS", 11f, u.blue, true))
-        c.addView(u.tv("EQ Otomatis & Selera", 20f, Color_WHITE, true))
+        val c = u.section(content, "AUDIO CERDAS", "EQ Otomatis & Selera", "my3")
         val st = u.tv("", 12f, u.grey)
         val sliders = ArrayList<SeekBar>(); val vals = ArrayList<TextView>()
         val sw = u.sw("EQ otomatis", "Memilih EQ menurut perangkat (TWS / kabel / speaker) dan genre musik yang terdengar.", AudioBrain.enabled(this)) { v ->
@@ -694,15 +696,13 @@ class MainActivity : Activity() {
         r.addView(bc, LinearLayout.LayoutParams(0, u.dp(44), 1f).apply { leftMargin = u.dp(3); rightMargin = u.dp(3) })
         c.addView(r, LinearLayout.LayoutParams(-1, -2).apply { topMargin = u.dp(8) })
         c.addView(tm)
-        c.addView(u.tv("Slider = EQ manual (otomatis berhenti sampai ketuk \u201COtomatis Lagi\u201D). \u201CSimpan Sebagai Selera\u201D membuat aplikasi belajar: selisih slider dari preset dicampur ke perangkat + genre itu. Timer: 2 menit terakhir volume turun pelan, lalu musik dijeda dan volume dikembalikan. Equalizer sistem bisa ditolak sebagian HP; statusnya tertulis di atas dan di Dokter HP.", 11f, u.grey))
+        c.addView(u.tv("Slider = EQ manual (otomatis berhenti sampai ketuk \u201COtomatis Lagi\u201D). \u201CSimpan Sebagai Selera\u201D membuat aplikasi belajar: selisih slider dari preset dicampur ke perangkat + genre itu. Timer: 2 menit terakhir volume turun pelan, lalu musik dijeda dan volume dikembalikan. EQ hanya mengubah suara pada pemutar yang mengumumkan sesi audionya (Spotify, VLC, Poweramp, Musicolet, dll.); YouTube/Chrome umumnya tidak. Status jujur tertulis di atas.", 11f, u.grey))
         audioRender = { render(); tm.text = if (MusicSleep.active()) "Timer aktif: sisa sekitar " + MusicSleep.remainMin() + " menit" else "" }
         audioRender()
     }
 
     private fun buildEq() {
-        val c = u.box(content, u.card, 10, 16, 10)
-        c.addView(u.tv("EQUALIZER LIVE", 11f, u.grey, true))
-        c.addView(u.tv("Bergerak mengikuti musik internal / headset (jalan saat musik diputar)", 11f, u.grey))
+        val c = u.section(content, "EQUALIZER LIVE", "Visual Musik", "eqlive", null, "Bergerak mengikuti musik internal / headset (jalan saat musik diputar)")
         val ev = EqView(this)
         c.addView(ev, LinearLayout.LayoutParams(-1, u.dp(70)).apply { topMargin = u.dp(6) })
     }

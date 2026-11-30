@@ -24,7 +24,7 @@ class Ui(val c: Context) {
         text = t; textSize = size; setTextColor(color); if (bold) setTypeface(typeface, Typeface.BOLD)
     }
 
-    fun box(parent: LinearLayout?, color: Int = card, pad: Int = 16, r: Int = 24, top: Int = 12, stroke: Int = line): LinearLayout =
+    fun box(parent: LinearLayout?, color: Int = card, pad: Int = 18, r: Int = 22, top: Int = 12, stroke: Int = line): LinearLayout =
         LinearLayout(c).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(pad), dp(pad), dp(pad), dp(pad))
@@ -32,6 +32,30 @@ class Ui(val c: Context) {
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(top) }
             parent?.addView(this)
         }
+
+    /** Kartu lipat: kepala (label emas + judul + tanda + panah) bisa diketuk untuk membuka/menutup isi. Mengembalikan wadah isi. */
+    fun section(parent: LinearLayout, label: String, title: String, key: String, tag: TextView? = null, desc: String = "", defOpen: Boolean = true): LinearLayout {
+        val outer = box(parent, card, 0, 22, 14)
+        val head = LinearLayout(c).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
+            setPadding(dp(18), dp(16), dp(18), dp(16))
+        }
+        val col = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(tv(label, 10f, blue, true).apply { letterSpacing = 0.14f })
+        col.addView(tv(title, 17f, Color.WHITE, true).apply { setPadding(0, dp(2), 0, 0) })
+        head.addView(col, LinearLayout.LayoutParams(0, -2, 1f))
+        if (tag != null) { tag.setPadding(dp(10), dp(4), dp(10), dp(4)); tag.background = rr(inC, 14); head.addView(tag) }
+        val arrow = tv("\u25BE", 16f, grey, true).apply { setPadding(dp(12), 0, 0, 0) }
+        head.addView(arrow)
+        val body = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), 0, dp(18), dp(18)) }
+        if (desc.isNotEmpty()) body.addView(tv(desc, 12f, grey).apply { setPadding(0, 0, 0, dp(4)) })
+        var open = P.bool(c, "sec_" + key, defOpen)
+        fun render() { body.visibility = if (open) android.view.View.VISIBLE else android.view.View.GONE; arrow.text = if (open) "\u25BE" else "\u25B8" }
+        render()
+        head.setOnClickListener { open = !open; P.putBool(c, "sec_" + key, open); render() }
+        outer.addView(head); outer.addView(body)
+        return body
+    }
 
     fun btn(t: String, filled: Boolean = true, onClick: () -> Unit) = Button(c).apply {
         text = t; isAllCaps = false; setTextColor(if (filled) onAcc else Color.WHITE); setTypeface(typeface, Typeface.BOLD); minHeight = 0; minimumHeight = 0
