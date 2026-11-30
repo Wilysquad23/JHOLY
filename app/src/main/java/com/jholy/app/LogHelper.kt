@@ -77,6 +77,7 @@ object LogHelper {
             sb.append("Aplikasi teratas hari ini:\n")
             ud.apps.take(10).forEach { sb.append("  - ").append(it.label).append(" (").append(it.pkg).append("): ").append(UsageStatsHelper.fmt(it.ms)).append("\n") }
         } catch (e: Exception) { sb.append("SOT: gagal baca ").append(e.message).append("\n") }
+        try { sb.append("\n-- Efek suara sistem --\nPaket vivo audiofx: ").append(VivoFx.installed(c)).append("\n").append(VivoFx.effectsDump()) } catch (_: Exception) {}
         try { sb.append("\n-- Diagnosis otomatis (Dokter HP) --\n").append(Doctor.run(c).text()) } catch (e: Exception) { sb.append("Dokter gagal: ").append(e.message).append("\n") }
         sb.append("\n-- Peristiwa service (terbaru di bawah) --\n")
         sb.append(P.str(c, "dbg", "(kosong)")).append("\n")

@@ -306,7 +306,7 @@ class BatteryMonitorService : Service() {
             registered = true
         }
         sleepTick()
-        if (AudioBrain.enabled(this)) AudioBrain.start(this)
+        if (AudioBrain.enabled(this) || VivoFx.hasAuto(this)) AudioBrain.start(this)
         if (act == ACT_TOGGLE || act == ACT_REPOST) update(true)
         startBeat()
         return START_STICKY

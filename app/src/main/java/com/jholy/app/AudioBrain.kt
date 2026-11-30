@@ -7,7 +7,6 @@ import android.content.IntentFilter
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
-import android.media.AudioPlaybackConfiguration
 import android.media.audiofx.AudioEffect
 import android.media.audiofx.BassBoost
 import android.media.audiofx.Equalizer
@@ -37,15 +36,43 @@ object AudioBrain {
     val HZ = arrayOf("60 Hz", "230 Hz", "910 Hz", "3,6 kHz", "14 kHz")
 
     class Preset(val name: String, val b: IntArray, val bass: Int)
-    private val TWS_ALL = Preset("TWS All-Rounder", intArrayOf(3, 1, 0, 2, 3), 0)
-    private val TWS_BASS = Preset("TWS Bass", intArrayOf(5, 2, -1, 1, 3), 300)
-    private val WIRED_ALL = Preset("Kabel All-Rounder", intArrayOf(5, 2, 0, 2, 3), 400)
-    private val BASS = Preset("Bass / Dangdut / DJ", intArrayOf(6, 2, -1, 1, 3), 500)
+    private val TWS_ALL = Preset("TWS All-Rounder", intArrayOf(2, 1, 0, 1, 2), 0)
+    private val TWS_BASS = Preset("TWS Bass", intArrayOf(4, 2, -1, 1, 2), 300)
+    private val WIRED_ALL = Preset("Kabel All-Rounder", intArrayOf(3, 1, 0, 1, 2), 300)
+    private val BASS = Preset("Bass / Dangdut / DJ", intArrayOf(5, 2, -1, 1, 2), 400)
     private val VOCAL = Preset("Vokal / Podcast", intArrayOf(0, 1, 2, 3, 2), 0)
     private val SLEEP = Preset("Santai / Tidur", intArrayOf(-1, 1, 1, -1, -4), 0)
     private val SPK = Preset("Speaker Musik Enak", intArrayOf(-2, 2, 2, 3, 1), 0)
     private val SPK_BASS = Preset("Speaker Bass Aman", intArrayOf(-1, 2, 1, 3, 1), 0)
     private val SPK_VOC = Preset("Speaker Vokal Jelas", intArrayOf(-2, 1, 3, 4, 2), 0)
+
+    val ROLE = arrayOf("Dentuman", "Bass hangat", "Badan suara", "Kejelasan", "Kilau")
+    val INFO = arrayOf(
+        "60 Hz \u2022 Dentuman: bass terdalam (kick drum, bass elektrik). Terlalu banyak = bergemuruh dan speaker kecil mudah pecah.",
+        "230 Hz \u2022 Bass hangat: isi bass dan kehangatan suara pria/gitar. Berlebih = suara \u201Cboomy\u201D mendengung dan menutupi vokal.",
+        "910 Hz \u2022 Badan suara: inti vokal dan hampir semua instrumen. Dikurangi = suara cekung/jauh; ditambah = sengau seperti lewat telepon.",
+        "3,6 kHz \u2022 Kejelasan: artikulasi vokal, petikan gitar, snare. Berlebih = tajam, melengking, melelahkan telinga.",
+        "14 kHz \u2022 Kilau: simbal, desis, \u201Cudara\u201D ruang. Kurang = tumpul; berlebih = berdesis.")
+
+    class EqPreset(val name: String, val desc: String, val b: IntArray)
+    val LIB = listOf(
+        EqPreset("Flat", "Tanpa perubahan \u2014 suara asli.", intArrayOf(0, 0, 0, 0, 0)),
+        EqPreset("Harian Enak", "Hangat dan jernih, aman untuk semua lagu.", intArrayOf(2, 1, 0, 1, 2)),
+        EqPreset("Bass Mantap", "Bass tebal tapi vokal tetap terdengar.", intArrayOf(5, 3, -1, 0, 1)),
+        EqPreset("Dangdut / DJ", "Bass dan kendang menonjol, treble berkilau.", intArrayOf(5, 2, -1, 2, 3)),
+        EqPreset("Hip-hop", "Bass dalam dengan vokal rap tegas.", intArrayOf(5, 3, 0, 1, 2)),
+        EqPreset("EDM / Elektronik", "Dentuman kuat dan synth cerah.", intArrayOf(5, 1, 0, 2, 4)),
+        EqPreset("Pop", "Vokal depan, bass secukupnya.", intArrayOf(1, 2, 2, 2, 1)),
+        EqPreset("Rock", "Bentuk V: gitar dan drum bertenaga.", intArrayOf(4, 2, -1, 2, 4)),
+        EqPreset("Akustik / Jazz", "Natural, hangat, detail petikan terjaga.", intArrayOf(2, 2, 1, 2, 2)),
+        EqPreset("Klasik", "Lapang dan detail, bass tidak dominan.", intArrayOf(1, 0, -1, 1, 3)),
+        EqPreset("Vokal / Podcast", "Suara bicara jelas dan dekat.", intArrayOf(-2, 0, 3, 3, 1)),
+        EqPreset("Volume Kecil", "Loudness: bass dan treble dibantu saat volume rendah.", intArrayOf(5, 2, 0, 2, 4)),
+        EqPreset("Malam / Santai", "Lembut, treble diredam supaya tidak capek.", intArrayOf(1, 1, 0, -2, -4)))
+
+    @Volatile var manualName = ""
+    @Volatile var headroom = true
+    @Volatile var bassUser = 0
 
     private class Fx(val eq: Equalizer, val bb: BassBoost?)
 
@@ -56,8 +83,8 @@ object AudioBrain {
     private var app: Context? = null
     private val fx = HashMap<Int, Fx>()
     private val who = HashMap<Int, String>()
+    private val born = HashMap<Int, Long>()
     private var globalState = "belum dicoba"
-    private var reflectState = "belum dicoba"
     private var lastLog = ""
     private val votes = IntArray(5)
     private var nVotes = 0
@@ -73,25 +100,9 @@ object AudioBrain {
         override fun onReceive(c: Context, i: Intent) { onSessionIntent(c, i) }
     }
 
-    private val pb = object : AudioManager.AudioPlaybackCallback() {
-        override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>?) {
-            val a = app ?: return
-            if (configs == null) return
-            for (cfg in configs) {
-                try {
-                    val m = cfg.javaClass.getMethod("getClientAudioSessionId")
-                    val sid = m.invoke(cfg) as Int
-                    if (reflectState != "ok") { reflectState = "ok"; Dbg.add(a, "audio: baca sesi pemutaran OK (sid=" + sid + ")") }
-                    if (sid > 0 && !fx.containsKey(sid)) openSession(a, sid, "pemutar", "pantau")
-                } catch (e: Throwable) {
-                    if (reflectState == "belum dicoba") { reflectState = "ditolak"; Dbg.add(a, "audio: baca sesi pemutaran ditolak sistem (" + e.javaClass.simpleName + ")") }
-                    return
-                }
-            }
-        }
-    }
+    private fun devChanged() { try { app?.let { val old = dev; dev = detect(it); if (dev != old) VivoFx.autoApply(it, dev); refresh(it) } } catch (_: Exception) {} }
 
-    private fun devChanged() { try { app?.let { dev = detect(it); refresh(it) } } catch (_: Exception) {} }
+    fun anySession(): Int = fx.keys.firstOrNull { it > 0 } ?: 0
 
     fun enabled(c: Context) = P.bool(c, "audioOn", false)
 
@@ -132,7 +143,6 @@ object AudioBrain {
             val am = a.getSystemService(Context.AUDIO_SERVICE) as AudioManager
             val hd = Handler(Looper.getMainLooper())
             am.registerAudioDeviceCallback(cb, hd)
-            try { am.registerAudioPlaybackCallback(pb, hd) } catch (_: Exception) {}
             val f = IntentFilter().apply {
                 addAction(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION)
                 addAction(AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION)
@@ -140,6 +150,7 @@ object AudioBrain {
             if (Build.VERSION.SDK_INT >= 33) a.registerReceiver(rx, f, Context.RECEIVER_EXPORTED) else a.registerReceiver(rx, f)
             dev = detect(a)
             refresh(a)
+            restoreSessions(a)
         } catch (e: Exception) { Crash.record(c, e) }
     }
 
@@ -148,7 +159,6 @@ object AudioBrain {
         try {
             val am = a.getSystemService(Context.AUDIO_SERVICE) as AudioManager
             am.unregisterAudioDeviceCallback(cb)
-            am.unregisterAudioPlaybackCallback(pb)
         } catch (_: Exception) {}
         try { a.unregisterReceiver(rx) } catch (_: Exception) {}
         started = false
@@ -158,7 +168,7 @@ object AudioBrain {
 
     @Synchronized private fun release() {
         for (e in fx.values) { try { e.eq.release() } catch (_: Exception) {}; try { e.bb?.release() } catch (_: Exception) {} }
-        fx.clear(); who.clear()
+        fx.clear(); who.clear(); born.clear()
     }
 
     fun base(d: Int, g: Int): Preset {
@@ -184,13 +194,16 @@ object AudioBrain {
         return IntArray(5) { (b[it] + Math.round(o[it])).coerceIn(-6, 6) }
     }
 
+    private fun curBass(): Int = if (bassUser > 0) bassUser * 10 else base(dev, genre).bass
+
     private fun setBands(f: Fx, bands: IntArray, bass: Int) {
         val e = f.eq
+        val shift = if (headroom) -Math.round(bands.max().coerceAtLeast(0) * 0.4f) else 0
         val r = e.bandLevelRange
         for (i in 0 until e.numberOfBands.toInt()) {
             val hz = e.getCenterFreq(i.toShort()) / 1000
             val g = if (hz < 120) 0 else if (hz < 500) 1 else if (hz < 2000) 2 else if (hz < 6000) 3 else 4
-            e.setBandLevel(i.toShort(), (bands[g] * 100).coerceIn(r[0].toInt(), r[1].toInt()).toShort())
+            e.setBandLevel(i.toShort(), ((bands[g] + shift) * 100).coerceIn(r[0].toInt(), r[1].toInt()).toShort())
         }
         try { if (f.bb?.strengthSupported == true) f.bb?.setStrength(bass.toShort()) } catch (_: Exception) {}
     }
@@ -198,15 +211,17 @@ object AudioBrain {
     @Synchronized fun openSession(c: Context, sid: Int, pkg: String, src: String) {
         try {
             if (!enabled(c)) return
+            if (src == "pengumuman" && fx[sid] != null && who[sid] == pkg) return
             fx[sid]?.let { try { it.eq.release() } catch (_: Exception) {}; try { it.bb?.release() } catch (_: Exception) {} }
             val e = Equalizer(0, sid); e.setEnabled(true)
             var b: BassBoost? = null
             try { b = BassBoost(0, sid); b.setEnabled(true) } catch (_: Exception) {}
             val f = Fx(e, b)
-            fx[sid] = f; who[sid] = pkg
+            fx[sid] = f; who[sid] = pkg; born.getOrPut(sid) { System.currentTimeMillis() }
             if (fx.size > 10) { val old = fx.keys.first { it != sid }; closeSession(c, old) }
-            setBands(f, currentBands(c), base(dev, genre).bass)
+            setBands(f, currentBands(c), curBass())
             Dbg.add(c, "audio: EQ terpasang di sesi " + sid + " (" + pkg + ", " + src + ")")
+            saveSessions(c)
             refresh(c)
         } catch (ex: Exception) {
             Dbg.add(c, "audio: gagal pasang EQ sesi " + sid + " (" + ex.javaClass.simpleName + ": " + ex.message + ")")
@@ -218,7 +233,22 @@ object AudioBrain {
         who.remove(sid)
         try { f.eq.release() } catch (_: Exception) {}
         try { f.bb?.release() } catch (_: Exception) {}
+        saveSessions(c)
         refresh(c)
+    }
+
+    private fun saveSessions(c: Context) {
+        P.putStr(c, "audioSess", fx.keys.filter { it > 0 }.joinToString(",") { "" + it + ":" + (who[it] ?: "?") })
+        P.putLong(c, "audioSessAt", System.currentTimeMillis())
+    }
+
+    /** Setelah aplikasi dimulai ulang, pemutar tidak mengumumkan lagi sesi yang sudah berjalan; pulihkan dari catatan (maks 12 jam). */
+    private fun restoreSessions(c: Context) {
+        if (System.currentTimeMillis() - P.long(c, "audioSessAt", 0L) > 12L * 3600000L) return
+        for (e in P.str(c, "audioSess", "").split(",")) {
+            val p = e.split(":")
+            if (p.size == 2) { val sid = p[0].toIntOrNull() ?: continue; if (!fx.containsKey(sid)) openSession(c, sid, p[1], "pulih") }
+        }
     }
 
     /** Percobaan sesi global (0): hampir selalu diabaikan Android baru, hanya dicatat untuk diagnosis. */
@@ -234,18 +264,19 @@ object AudioBrain {
             val a = c.applicationContext
             if (!enabled(a)) { release(); P.putStr(a, "audioStatus", ""); return }
             tryGlobal(a)
+            headroom = P.bool(a, "antiPecah", true); bassUser = P.int(a, "bassUser", 0)
             val pr = base(dev, genre)
             val bands = currentBands(a)
             val dead = ArrayList<Int>()
-            for ((sid, f) in fx) { try { setBands(f, bands, pr.bass) } catch (_: Exception) { dead.add(sid) } }
+            for ((sid, f) in fx) { try { setBands(f, bands, curBass()) } catch (_: Exception) { dead.add(sid) } }
             for (sid in dead) { fx.remove(sid); who.remove(sid) }
             val n = tasteCount(a)
-            val line = DEV[dev] + " \u2022 " + GEN[genre] + " \u2022 " + (if (manual != null) "Manual" else pr.name + (if (n > 0) " + selera (" + n + "x)" else ""))
+            val line = DEV[dev] + " \u2022 " + GEN[genre] + " \u2022 " + (if (manual != null) "Manual" + (if (manualName.isNotEmpty()) " (" + manualName + ")" else "") else pr.name + (if (n > 0) " + selera (" + n + "x)" else ""))
             val st = if (fx.isNotEmpty()) "AKTIF di " + fx.size + " sesi pemutar (" + who.values.distinct().joinToString(", ") + ")"
                 else "BELUM mengubah suara \u2014 belum ada pemutar yang mengumumkan sesi audio. Pemutar seperti Spotify, VLC, Poweramp, Musicolet, atau Samsung Music biasanya mengumumkan; YouTube/Chrome umumnya tidak."
             P.putStr(a, "audioStatus", line + "\nEQ: " + st)
             P.putStr(a, "audioEq", if (fx.isNotEmpty()) "ok" else "belum")
-            if (line != lastLog) { lastLog = line; Dbg.add(a, "audio: " + line + " sesi=" + fx.size + " global=" + globalState + " pantau=" + reflectState) }
+            if (line != lastLog) { lastLog = line; Dbg.add(a, "audio: " + line + " sesi=" + fx.size + " global=" + globalState) }
         } catch (e: Exception) { Crash.record(c, e) }
     }
 
@@ -286,8 +317,9 @@ object AudioBrain {
         if (switchTo >= 0) { genre = switchTo; refresh(c) }
     }
 
-    fun setManual(c: Context, bands: IntArray) { manual = bands; refresh(c) }
-    fun auto(c: Context) { manual = null; refresh(c) }
+    fun setManual(c: Context, bands: IntArray, name: String = "") { manual = bands; manualName = name; refresh(c) }
+    fun applyPreset(c: Context, p: EqPreset) { setManual(c, p.b.copyOf(), p.name) }
+    fun auto(c: Context) { manual = null; manualName = ""; refresh(c) }
 
     /** Belajar selera: selisih slider terhadap preset otomatis dicampur 50/50 ke offset perangkat+genre. */
     fun saveTaste(c: Context): String {

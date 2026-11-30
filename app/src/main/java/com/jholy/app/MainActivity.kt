@@ -136,7 +136,7 @@ class MainActivity : Activity() {
         val root = content
         content = pages[0]; safe { buildHero() }; safe { buildSot() }; safe { buildDoctor() }; safe { buildCrash() }; safe { buildSetup() }
         content = pages[1]; safe { buildMode() }; safe { buildSleep() }; safe { buildScreen() }; safe { buildNotif() }
-        content = pages[2]; safe { buildEq() }; safe { buildAudio() }
+        content = pages[2]; safe { buildEq() }; safe { buildAudio() }; safe { buildFx() }
         content = pages[3]; safe { buildHealth() }; safe { buildChart() }
         content = pages[4]; safe { buildTabs() }; safe { buildLog() }
         content = LinearLayout(this)
@@ -653,6 +653,7 @@ class MainActivity : Activity() {
         }
         c.addView(sw.first); c.addView(st)
         var updating = false
+        var lastLive = 0L
         val render = {
             st.text = if (!AudioBrain.enabled(this)) "Nonaktif" else AudioBrain.status(this).ifEmpty { "Menunggu musik..." }
             updating = true
@@ -660,13 +661,36 @@ class MainActivity : Activity() {
             for (k in 0 until 5) { sliders[k].progress = b[k]; vals[k].text = (if (b[k] > 0) "+" else "") + b[k] + " dB" }
             updating = false
         }
+        c.addView(u.tv("PILIH EQUALIZER", 11f, u.blue, true).apply { setPadding(0, u.dp(10), 0, u.dp(4)) })
+        val pdesc = u.tv("", 12f, u.grey)
+        val chips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        fun chip(t: String, onClick: () -> Unit) {
+            val b = Button(this).apply {
+                text = t; isAllCaps = false; textSize = 12f; setTextColor(Color_WHITE); minHeight = 0; minimumHeight = 0
+                background = u.rr(u.inC, 16, u.line); setPadding(u.dp(14), 0, u.dp(14), 0); setOnClickListener { onClick() }
+            }
+            chips.addView(b, LinearLayout.LayoutParams(-2, u.dp(38)).apply { rightMargin = u.dp(6) })
+        }
+        chip("\u2728 Otomatis") { AudioBrain.auto(this); pdesc.text = "Otomatis: preset dipilih menurut perangkat dan genre lagu."; audioRender() }
+        for (p in AudioBrain.LIB) chip(p.name) {
+            if (!AudioBrain.enabled(this)) { P.putBool(this, "audioOn", true); AudioBrain.start(this) }
+            AudioBrain.applyPreset(this, p); pdesc.text = p.name + ": " + p.desc; audioRender()
+        }
+        val hs = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(chips) }
+        c.addView(hs); c.addView(pdesc)
+        c.addView(u.tv("5 PITA SUARA (geser untuk atur sendiri)", 11f, u.blue, true).apply { setPadding(0, u.dp(10), 0, u.dp(2)) })
         for (k in 0 until 5) {
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
-            row.addView(u.tv(AudioBrain.HZ[k], 12f, u.grey), LinearLayout.LayoutParams(u.dp(62), -2))
+            val lab = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            lab.addView(u.tv(AudioBrain.HZ[k], 12f, Color_WHITE, true))
+            lab.addView(u.tv(AudioBrain.ROLE[k], 10f, u.grey))
+            row.addView(lab, LinearLayout.LayoutParams(u.dp(84), -2))
             val tvv = u.tv("0 dB", 12f, Color_WHITE, true); vals.add(tvv)
             val sb = u.seek(-6, 6, 0, { p ->
                 if (!updating) {
                     tvv.text = (if (p > 0) "+" else "") + p + " dB"
+                    val now = android.os.SystemClock.elapsedRealtime()
+                    if (now - lastLive > 90) { lastLive = now; AudioBrain.setManual(this, IntArray(5) { sliders[it].progress }) }
                 }
             }, {
                 if (!updating) AudioBrain.setManual(this, IntArray(5) { sliders[it].progress })
@@ -675,6 +699,22 @@ class MainActivity : Activity() {
             row.addView(sb, LinearLayout.LayoutParams(0, -2, 1f)); row.addView(tvv, LinearLayout.LayoutParams(u.dp(56), -2))
             c.addView(row)
         }
+        c.addView(u.tv(AudioBrain.INFO.joinToString("\n\n"), 11f, u.grey).apply { setPadding(0, u.dp(6), 0, u.dp(2)) })
+        val bassLab = u.tv("", 12f, Color_WHITE, true)
+        fun bassTxt(v: Int) { bassLab.text = "Bass tambahan: " + (if (v == 0) "ikut preset" else "" + v + "%") }
+        bassTxt(P.int(this, "bassUser", 0))
+        c.addView(bassLab.apply { setPadding(0, u.dp(8), 0, 0) })
+        c.addView(u.seek(0, 100, P.int(this, "bassUser", 0), { v -> bassTxt(v) }, { }).also { sbb ->
+            sbb.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) { if (fromUser) bassTxt(p) }
+                override fun onStartTrackingTouch(s: SeekBar?) {}
+                override fun onStopTrackingTouch(s: SeekBar?) { P.putInt(this@MainActivity, "bassUser", sbb.progress); AudioBrain.refresh(this@MainActivity) }
+            })
+        })
+        val ap = u.sw("Anti-pecah (headroom)", "Menurunkan sedikit level saat ada boost besar supaya suara tidak distorsi/pecah. Disarankan menyala.", P.bool(this, "antiPecah", true)) { v ->
+            P.putBool(this, "antiPecah", v); AudioBrain.refresh(this)
+        }
+        c.addView(ap.first)
         val b1 = u.btn("Simpan Sebagai Selera", true) { toast(AudioBrain.saveTaste(this)); audioRender() }
         val b2 = u.btn("Otomatis Lagi", false) { AudioBrain.auto(this); audioRender() }
         u.pair(c, b1, b2)
@@ -700,6 +740,91 @@ class MainActivity : Activity() {
         c.addView(u.tv("Slider = EQ manual (otomatis berhenti sampai ketuk \u201COtomatis Lagi\u201D). \u201CSimpan Sebagai Selera\u201D membuat aplikasi belajar: selisih slider dari preset dicampur ke perangkat + genre itu. Timer: 2 menit terakhir volume turun pelan, lalu musik dijeda dan volume dikembalikan. EQ hanya mengubah suara pada pemutar yang mengumumkan sesi audionya (Spotify, VLC, Poweramp, Musicolet, dll.); YouTube/Chrome umumnya tidak. Status jujur tertulis di atas.", 11f, u.grey))
         audioRender = { render(); tm.text = if (MusicSleep.active()) "Timer aktif: sisa sekitar " + MusicSleep.remainMin() + " menit" else "" }
         audioRender()
+    }
+
+    private var fxRender: () -> Unit = {}
+    private var fxLast: List<VivoFx.Change> = emptyList()
+
+    private fun miniBtn(row: LinearLayout, t: String, cb: () -> Unit) {
+        val b = Button(this).apply {
+            text = t; isAllCaps = false; textSize = 11f; setTextColor(Color_WHITE); minHeight = 0; minimumHeight = 0
+            background = u.rr(u.inC, 12, u.line); setOnClickListener { cb() }
+        }
+        row.addView(b, LinearLayout.LayoutParams(0, u.dp(38), 1f).apply { leftMargin = u.dp(2); rightMargin = u.dp(2) })
+    }
+
+    private fun buildFx() {
+        val c = u.section(content, "EFEK SUARA SISTEM", "DeepField vivo / iQOO", "fx", null,
+            "Efek bawaan (DeepField, Mega bas, Surround panorama, Suara jernih) hanya aktif saat earphone kabel/TWS tersambung dan dikendalikan aplikasi sistem. jholy2 membukanya, MEMPELAJARI pengaturan yang kamu ubah, lalu menerapkannya otomatis.")
+        val out = u.tv("", 11f, u.grey).apply { typeface = android.graphics.Typeface.MONOSPACE }
+        c.addView(u.btn("Buka DeepField / Efek Suara vivo") { toast(VivoFx.open(this)) })
+        c.addView(u.btn("Lihat Efek Audio di HP", false) { out.text = VivoFx.effectsDump() })
+        c.addView(u.tv("CARA MEMPELAJARI", 11f, u.blue, true).apply { setPadding(0, u.dp(10), 0, u.dp(2)) })
+        c.addView(u.tv("1) Sambungkan earphone, ketuk Rekam Awal.  2) Buka DeepField, pilih efek (mis. Mega bas).  3) Kembali ke sini, ketuk Bandingkan.  4) Simpan sebagai profil, lalu atur otomatis untuk Kabel / TWS.", 12f, u.grey))
+        val b1 = u.btn("1. Rekam Awal", false) {
+            out.text = "Merekam..."
+            Thread {
+                val r = VivoFx.snapshot(this); VivoFx.saveSnap(this, r.first)
+                runOnUiThread { out.text = "Kondisi awal direkam (" + r.first.size + " pengaturan; " + r.second + ").\nSekarang ubah efek di DeepField, lalu ketuk Bandingkan." }
+            }.start()
+        }
+        val b2 = u.btn("2. Bandingkan", true) {
+            out.text = "Membandingkan..."
+            Thread {
+                val a = VivoFx.loadSnap(this)
+                if (a == null) { runOnUiThread { out.text = "Belum ada rekaman awal. Ketuk Rekam Awal dulu." } }
+                else {
+                    val r = VivoFx.snapshot(this)
+                    val ch = VivoFx.diff(a, r.first)
+                    runOnUiThread {
+                        fxLast = ch
+                        val au = ch.count { it.audio }
+                        out.text = if (ch.isEmpty()) "Tidak ada perubahan pengaturan sistem terdeteksi (" + r.second + ").\nArtinya vivo menyimpan status efek di dalam aplikasinya sendiri sehingga tidak bisa dikendalikan dari luar. Panelnya tetap bisa dibuka dengan tombol di atas."
+                        else "Perubahan: " + ch.size + " (" + au + " berbau audio \u2605)\n" + ch.take(40).joinToString("\n") { (if (it.audio) "\u2605 " else "  ") + it.key + ": " + (it.old ?: "-") + " \u2192 " + (it.now ?: "-") }
+                    }
+                }
+            }.start()
+        }
+        u.pair(c, b1, b2)
+        c.addView(u.btn("3. Simpan Sebagai Profil", false) {
+            if (fxLast.none { it.audio }) toast("Belum ada perubahan audio untuk disimpan. Rekam, ubah efek, lalu Bandingkan.")
+            else {
+                val et = EditText(this).apply { hint = "Nama profil, mis. Mega bas kabel"; setTextColor(Color_WHITE); setHintTextColor(u.grey) }
+                android.app.AlertDialog.Builder(this).setTitle("Nama profil").setView(et)
+                    .setPositiveButton("Simpan") { _, _ ->
+                        val nm = et.text.toString().trim().ifEmpty { "Profil " + (VivoFx.names(this).size + 1) }
+                        val n = VivoFx.saveProfile(this, nm, fxLast)
+                        toast("Disimpan: " + n + " pengaturan audio"); fxRender()
+                    }.setNegativeButton("Batal", null).show()
+            }
+        })
+        c.addView(out)
+        c.addView(u.tv("PROFIL TERSIMPAN", 11f, u.blue, true).apply { setPadding(0, u.dp(12), 0, 0) })
+        val profBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        c.addView(profBox)
+        c.addView(u.tv("Profil menulis ulang pengaturan sistem yang tadi berubah (izin WRITE_SECURE_SETTINGS dari adb sudah dipakai). \u201CKembalikan\u201D memulihkan nilai sebelumnya. Otomatis Kabel/TWS berjalan saat jenis earphone berganti.", 11f, u.grey))
+        fxRender = {
+            profBox.removeAllViews()
+            val names = VivoFx.names(this)
+            if (names.isEmpty()) profBox.addView(u.tv("Belum ada profil tersimpan.", 12f, u.grey))
+            for (n in names) {
+                profBox.addView(u.tv(n, 14f, Color_WHITE, true).apply { setPadding(0, u.dp(10), 0, u.dp(4)) })
+                val r1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                miniBtn(r1, "Terapkan") { toast(VivoFx.apply(this, n)) }
+                miniBtn(r1, "Kembalikan") { toast(VivoFx.revert(this, n)) }
+                miniBtn(r1, "Hapus") { VivoFx.delete(this, n); fxRender() }
+                profBox.addView(r1)
+                val r2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                miniBtn(r2, "Auto Kabel " + (if (VivoFx.auto(this, AudioBrain.WIRED) == n) "\u2713" else "\u2014")) {
+                    VivoFx.setAuto(this, AudioBrain.WIRED, if (VivoFx.auto(this, AudioBrain.WIRED) == n) "" else n); AudioBrain.start(this); fxRender()
+                }
+                miniBtn(r2, "Auto TWS " + (if (VivoFx.auto(this, AudioBrain.TWS) == n) "\u2713" else "\u2014")) {
+                    VivoFx.setAuto(this, AudioBrain.TWS, if (VivoFx.auto(this, AudioBrain.TWS) == n) "" else n); AudioBrain.start(this); fxRender()
+                }
+                profBox.addView(r2, LinearLayout.LayoutParams(-1, -2).apply { topMargin = u.dp(4) })
+            }
+        }
+        fxRender()
     }
 
     private fun buildEq() {

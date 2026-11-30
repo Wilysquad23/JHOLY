@@ -56,12 +56,18 @@ object SleepGuard {
         }
         P.putBool(c, "sleepSetSaver", false)
         val i = ChargingHelper.read(c)
+        val at = P.long(c, "sleepAt", 0L)
         val p0 = P.int(c, "sleepPct", -1); val p1 = i?.percent ?: -1
-        val hrs = (System.currentTimeMillis() - P.long(c, "sleepAt", 0L)) / 3600000f
-        val rep = if (p0 < 0 || p1 < 0 || hrs <= 0f) "" else if (p1 >= p0) "Tidur terakhir: $p0% → $p1% (mengisi daya / stabil)"
-        else String.format("Tidur terakhir: %d%% → %d%% (−%d%%) dalam %.1f jam • %.1f%%/jam", p0, p1, p0 - p1, hrs, (p0 - p1) / hrs)
+        val hrs = (System.currentTimeMillis() - at) / 3600000f
+        // Menit layar menyala selama jam tidur: kalau HP dipakai, angka drain tidak mewakili tidur.
+        val usedMin = try { (UsageStatsHelper.read(c, at).screenMs / 60000L).toInt() } catch (_: Exception) { 0 }
+        val clean = p0 >= 0 && p1 >= 0 && p1 < p0 && hrs >= 0.5f && usedMin * 60000L < (hrs * 3600000f * 0.2f)
+        val rep = if (p0 < 0 || p1 < 0 || hrs <= 0f) ""
+            else if (p1 >= p0) "Tidur terakhir: $p0% \u2192 $p1% (mengisi daya / stabil)"
+            else if (!clean) String.format("Jam tidur terakhir: %d%% \u2192 %d%% tetapi layar menyala %d mnt \u2014 tidak dihitung sebagai drain tidur", p0, p1, usedMin)
+            else String.format("Tidur terakhir: %d%% \u2192 %d%% (\u2212%d%%) dalam %.1f jam \u2022 %.1f%%/jam", p0, p1, p0 - p1, hrs, (p0 - p1) / hrs)
         P.putStr(c, "sleepReport", rep)
-        if (p0 >= 0 && p1 >= 0 && hrs > 0.5f) P.putFloat(c, "sleepRate", maxOf(0, p0 - p1) / hrs)
+        P.putFloat(c, "sleepRate", if (clean) (p0 - p1) / hrs else -1f)
         Dbg.add(c, "mode tidur SELESAI " + rep)
     }
 

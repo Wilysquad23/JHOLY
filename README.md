@@ -111,3 +111,12 @@ Atur baterai jholy2 ke **Tanpa batasan**, izinkan **Mulai otomatis**, kunci apli
 
 ## v3.6.4
 - Rapikan kontras: tombol Scan & tile SISA SOT terbaca; error lama dibersihkan otomatis tiap versi baru.
+
+## v3.6.5
+- EQ: sesi pemutar (mis. YouTube Music) disimpan & dipasang ulang setelah restart; pengumuman ganda diabaikan.
+
+## v3.7.0
+- Equalizer: 13 preset (Bass Mantap, Dangdut, Hip-hop, EDM, Pop, Rock, Akustik, Klasik, Vokal, Volume Kecil, Malam...), penjelasan tiap pita, slider langsung terdengar, bass tambahan, anti-pecah (headroom).
+
+## v3.8.0
+- Efek Suara Sistem: buka DeepField vivo/iQOO, pelajari perubahan pengaturan (rekam awal vs sesudah), simpan profil, terapkan otomatis saat earphone kabel/TWS tersambung.
