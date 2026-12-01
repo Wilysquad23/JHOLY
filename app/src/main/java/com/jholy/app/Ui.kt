@@ -45,16 +45,46 @@ class Ui(val c: Context) {
         col.addView(tv(title, 17f, Color.WHITE, true).apply { setPadding(0, dp(2), 0, 0) })
         head.addView(col, LinearLayout.LayoutParams(0, -2, 1f))
         if (tag != null) { tag.setPadding(dp(10), dp(4), dp(10), dp(4)); tag.background = rr(inC, 14); head.addView(tag) }
+        val longDesc = desc.length > 60
+        val info = tv("\u24D8", 18f, grey, true).apply { setPadding(dp(12), dp(4), dp(4), dp(4)) }
+        if (longDesc) head.addView(info)
         val arrow = tv("\u25BE", 16f, grey, true).apply { setPadding(dp(12), 0, 0, 0) }
         head.addView(arrow)
         val body = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), 0, dp(18), dp(18)) }
-        body.addView(tv(desc, 12f, grey).apply { setPadding(0, 0, 0, dp(4)); if (desc.isEmpty()) visibility = android.view.View.GONE })
+        val descTv = tv(desc, 12f, grey).apply { setPadding(0, 0, 0, dp(4)); if (desc.isEmpty() || longDesc) visibility = android.view.View.GONE }
+        body.addView(descTv)
+        if (longDesc) info.setOnClickListener {
+            descTv.visibility = if (descTv.visibility == android.view.View.GONE) android.view.View.VISIBLE else android.view.View.GONE
+            info.setTextColor(if (descTv.visibility == android.view.View.VISIBLE) blue else grey)
+        }
         var open = P.bool(c, "sec_" + key, defOpen)
         fun render() { body.visibility = if (open) android.view.View.VISIBLE else android.view.View.GONE; arrow.text = if (open) "\u25BE" else "\u25B8" }
         render()
         head.setOnClickListener { open = !open; P.putBool(c, "sec_" + key, open); render() }
         outer.addView(head); outer.addView(body)
         return body
+    }
+
+    /** Judul halaman: nama tab + satu baris ringkas, supaya orientasi jelas. */
+    fun pageHead(parent: LinearLayout, title: String, sub: String) {
+        val h = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(6), dp(10), dp(6), dp(2)) }
+        h.addView(tv(title, 28f, Color.WHITE, false).apply { typeface = Typeface.create("serif", Typeface.NORMAL) })
+        h.addView(tv(sub, 12f, grey).apply { setPadding(0, dp(2), 0, 0) })
+        parent.addView(h)
+    }
+
+    /** Keterangan lipat: judul kecil yang bisa diketuk untuk membuka/menutup teks bantuan. */
+    fun fold(parent: LinearLayout, title: String, text: String) {
+        val t = tv(text, 11f, grey).apply { visibility = android.view.View.GONE; setPadding(0, dp(4), 0, dp(2)) }
+        val h = tv("\u24D8  " + title, 12f, grey, true).apply {
+            setPadding(0, dp(10), 0, dp(4))
+            setOnClickListener {
+                val show = t.visibility == android.view.View.GONE
+                t.visibility = if (show) android.view.View.VISIBLE else android.view.View.GONE
+                setTextColor(if (show) blue else grey)
+            }
+        }
+        parent.addView(h); parent.addView(t)
     }
 
     fun btn(t: String, filled: Boolean = true, onClick: () -> Unit) = Button(c).apply {

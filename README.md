@@ -120,3 +120,9 @@ Atur baterai jholy2 ke **Tanpa batasan**, izinkan **Mulai otomatis**, kunci apli
 
 ## v3.8.0
 - Efek Suara Sistem: buka DeepField vivo/iQOO, pelajari perubahan pengaturan (rekam awal vs sesudah), simpan profil, terapkan otomatis saat earphone kabel/TWS tersambung.
+
+## v3.9.0
+- Equalizer: 30 preset dalam 4 kelompok (Umum, Bass, Genre, Suara & Fungsi), baris pilihan per kelompok. Baru antara lain Bass Ringan, Bass Super, Dentuman Dalam, Club, R&B, K-pop, Metal, Lo-fi, Sholawat, Live, Vokal Hangat, Film, Gaming, Speaker Jernih, Dengar Lama.
+- Sesi EQ lama dilepas otomatis: maksimal 2 sesi terbaru per aplikasi pemutar.
+- DeepField: kartu disederhanakan menjadi jalan pintas + tile Quick Settings "DeepField". Eksperimen rekam/bandingkan dipindah ke bagian Lanjutan, dan pengaturan layar/sentuhan tidak lagi muncul sebagai perubahan.
+- Tampilan lebih rapi: keterangan panjang di tiap kartu kini lipat (ketuk ikon ⓘ di pojok kartu), penjelasan pita EQ dan "Cara kerja & batasan" jadi bagian lipat, kartu DeepField tertutup secara awal.

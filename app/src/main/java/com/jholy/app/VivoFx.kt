@@ -22,27 +22,33 @@ object VivoFx {
     class Change(val key: String, val old: String?, val now: String?, val audio: Boolean)
 
     private val AUDIO = Regex("(?i)(audio|sound|sfx|effect|equalizer|\\beq\\b|deep|field|vafx|bass|surround|dolby|dts|spatial|hifi|earphone|headset|headphone|tws|panorama|clear_voice|voice_enh)")
-    private val NOISE = Regex("(?i)(time|date|uptime|elapsed|stamp|count|usage|boot|battery|rssi|brightness|volume|clock|nonce|seq|random)")
+    private val NOISE = Regex("(?i)(time|date|uptime|elapsed|stamp|count|usage|boot|battery|rssi|brightness|volume|clock|nonce|seq|random|touch|gesture|fps|refresh|rms_|swipe|screen|window|display|reason)")
 
     fun installed(c: Context): Boolean = try { c.packageManager.getPackageInfo(PKG, 0); true } catch (_: Exception) { false }
 
+    /** Intent untuk membuka panel efek suara vivo; null kalau tidak ditemukan. Kedua: nama paket / keterangan. */
+    fun panelIntent(c: Context): Pair<Intent, String>? {
+        val pm = c.packageManager
+        val i = Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL).apply {
+            putExtra(AudioEffect.EXTRA_PACKAGE_NAME, c.packageName)
+            putExtra(AudioEffect.EXTRA_AUDIO_SESSION, AudioBrain.anySession())
+            putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        val cands = pm.queryIntentActivities(i, 0).filter { it.activityInfo.packageName != c.packageName }
+        val pick = cands.firstOrNull { it.activityInfo.packageName == PKG } ?: cands.firstOrNull()
+        if (pick != null) {
+            i.setClassName(pick.activityInfo.packageName, pick.activityInfo.name)
+            return Pair(i, "Membuka panel efek suara (" + pick.activityInfo.packageName + ")")
+        }
+        pm.getLaunchIntentForPackage(PKG)?.let { it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); return Pair(it, "Membuka aplikasi efek audio vivo") }
+        return null
+    }
+
     fun open(c: Context): String {
         try {
-            val pm = c.packageManager
-            val i = Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL).apply {
-                putExtra(AudioEffect.EXTRA_PACKAGE_NAME, c.packageName)
-                putExtra(AudioEffect.EXTRA_AUDIO_SESSION, AudioBrain.anySession())
-                putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            val cands = pm.queryIntentActivities(i, 0).filter { it.activityInfo.packageName != c.packageName }
-            val pick = cands.firstOrNull { it.activityInfo.packageName == PKG } ?: cands.firstOrNull()
-            if (pick != null) {
-                i.setClassName(pick.activityInfo.packageName, pick.activityInfo.name)
-                c.startActivity(i)
-                return "Membuka panel efek suara (" + pick.activityInfo.packageName + ")"
-            }
-            pm.getLaunchIntentForPackage(PKG)?.let { it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); c.startActivity(it); return "Membuka aplikasi efek audio vivo" }
+            val p = panelIntent(c)
+            if (p != null) { c.startActivity(p.first); return p.second }
             c.startActivity(Intent(Settings.ACTION_SOUND_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             return "Panel langsung tidak ditemukan. Dibuka Pengaturan Suara \u2014 cari \u201CEfek suara DeepField\u201D (hanya aktif saat earphone tersambung)."
         } catch (e: Exception) { return "Gagal membuka: " + e.javaClass.simpleName }

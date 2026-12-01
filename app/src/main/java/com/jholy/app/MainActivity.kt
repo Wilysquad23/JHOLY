@@ -135,10 +135,10 @@ class MainActivity : Activity() {
         buildNav()
         val root = content
         content = pages[0]; safe { buildHero() }; safe { buildSot() }; safe { buildDoctor() }; safe { buildCrash() }; safe { buildSetup() }
-        content = pages[1]; safe { buildMode() }; safe { buildSleep() }; safe { buildScreen() }; safe { buildNotif() }
-        content = pages[2]; safe { buildEq() }; safe { buildAudio() }; safe { buildFx() }
-        content = pages[3]; safe { buildHealth() }; safe { buildChart() }
-        content = pages[4]; safe { buildTabs() }; safe { buildLog() }
+        content = pages[1]; safe { u.pageHead(content, "Hemat", "Mode hemat, tidur, layar, notifikasi") }; safe { buildMode() }; safe { buildSleep() }; safe { buildScreen() }; safe { buildNotif() }
+        content = pages[2]; safe { u.pageHead(content, "Audio", "Equalizer, preset, efek suara") }; safe { buildEq() }; safe { buildAudio() }; safe { buildFx() }
+        content = pages[3]; safe { u.pageHead(content, "Baterai", "Kesehatan dan riwayat baterai") }; safe { buildHealth() }; safe { buildChart() }
+        content = pages[4]; safe { u.pageHead(content, "Alat", "Pembersih, log, dan bantuan") }; safe { buildTabs() }; safe { buildLog() }
         content = LinearLayout(this)
         safe { buildDevice() }; safe { buildCalibration() }; safe { buildNet() }; safe { buildTyping() }; safe { buildTest() }; safe { buildApk() }
         content = root
@@ -345,7 +345,7 @@ class MainActivity : Activity() {
         c.addView(docScore)
         docBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }; c.addView(docBox)
         c.addView(u.btn("Periksa Ulang", false) { renderDoctor() })
-        c.addView(u.tv("Membaca izin, log service, suhu, health, laju drain, tidur, dan aplikasi boros langsung di HP (tanpa internet). Hasilnya juga tertulis di file log.", 11f, u.grey))
+        u.fold(c, "Cara kerja diagnosis", "Membaca izin, log service, suhu, health, laju drain, tidur, dan aplikasi boros langsung di HP (tanpa internet). Hasilnya juga tertulis di file log.")
         renderDoctor()
     }
 
@@ -365,7 +365,7 @@ class MainActivity : Activity() {
 
     private fun buildLog() {
         val (c, tag) = ensure(content, "LOG & LAPORAN BUG", "Log Mudah Diupload",
-            "Simpan di mana saja, atau bagikan langsung lewat WA, Gmail, atau Drive.")
+            "Simpan di mana saja, atau bagikan langsung lewat WA, Gmail, atau Drive.", false)
         tag.text = "v" + Cfg.VERSION; tag.setTextColor(u.blue)
         c.addView(u.btn("Simpan Log Dimana Saja...") {
             pendingLog = LogHelper.text(this)
@@ -382,7 +382,7 @@ class MainActivity : Activity() {
         c.addView(u.btn("Bagikan / Upload Log", false) {
             try { LogHelper.share(this, "Log jholy2", LogHelper.text(this)) } catch (e: Exception) { toast("Gagal membagikan: " + e.message) }
         })
-        c.addView(u.tv("Log berisi model HP, RAM, status izin, daftar aplikasi teratas, dan peristiwa service. Tidak ada isi pesan, kontak, atau foto.", 11f, u.grey))
+        u.fold(c, "Isi log", "Log berisi model HP, RAM, status izin, daftar aplikasi teratas, dan peristiwa service. Tidak ada isi pesan, kontak, atau foto.")
         c.addView(u.btn("Hapus Log Tersimpan", false) {
             AlertDialog.Builder(this)
                 .setTitle("Hapus semua log?")
@@ -431,7 +431,7 @@ class MainActivity : Activity() {
 
     private fun buildNotif() {
         val (c, tag) = ensure(content, "NOTIFIKASI PERSISTEN", "Notifikasi Selalu Tampil",
-            "Status baterai realtime di bilah notifikasi, lengkap dengan tombol cepat Mode Hemat.")
+            "Status baterai realtime di bilah notifikasi, lengkap dengan tombol cepat Mode Hemat.", false)
         nTag = tag
         val sw = u.sw("Tampilkan notifikasi", "", P.bool(this, "notifOn", true)) { v ->
             if (!syncing) {
@@ -456,13 +456,13 @@ class MainActivity : Activity() {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 2)
         }
         c.addView(micBtn)
-        c.addView(u.tv("Android menamai izin ini \u201Cmikrofon\u201D, tetapi jholy2 hanya membaca audio yang KELUAR dari HP (speaker, headset, Bluetooth) untuk menggerakkan warna. Mikrofon fisik tidak dipakai, suara tidak direkam atau disimpan.", 11f, u.grey))
+        u.fold(c, "Soal izin mikrofon", "Android menamai izin ini \u201Cmikrofon\u201D, tetapi jholy2 hanya membaca audio yang KELUAR dari HP (speaker, headset, Bluetooth) untuk menggerakkan warna. Mikrofon fisik tidak dipakai, suara tidak direkam atau disimpan.")
         boptBtn = u.btn("Bebaskan dari Optimasi Baterai (anti mati sendiri)") {
             open(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + packageName)))
         }
         c.addView(boptBtn)
         nWarn = u.btn("Izinkan Notifikasi") { askNotif() }; c.addView(nWarn)
-        c.addView(u.tv("Tombol di notifikasi: Mode Hemat ON/OFF, Buka, dan Matikan. Android 14+ mengizinkan notifikasi digeser; jholy2 memunculkannya lagi otomatis. Pemantau juga menyala sendiri setelah HP restart.", 11f, u.grey))
+        u.fold(c, "Tombol notifikasi", "Tombol di notifikasi: Mode Hemat ON/OFF, Buka, dan Matikan. Android 14+ mengizinkan notifikasi digeser; jholy2 memunculkannya lagi otomatis. Pemantau juga menyala sendiri setelah HP restart.")
     }
 
     private fun startMonitor() {
@@ -538,7 +538,7 @@ class MainActivity : Activity() {
             open(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + packageName)))
         }; c.addView(btnWrite)
         c.addView(u.btn("Buka Penghemat Baterai Sistem", false) { open(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)) })
-        c.addView(u.tv("Mode Otomatis: Ultra \u2264 20%, Ekstra \u2264 50%, selebihnya Normal. Aplikasi mengatur kecerahan. Penghemat Baterai sistem ikut menyala kalau izin khusus sudah diberikan lewat adb (lihat README); kalau belum, nyalakan manual lewat tombol di atas.", 11f, u.grey))
+        u.fold(c, "Cara kerja mode otomatis", "Mode Otomatis: Ultra \u2264 20%, Ekstra \u2264 50%, selebihnya Normal. Aplikasi mengatur kecerahan. Penghemat Baterai sistem ikut menyala kalau izin khusus sudah diberikan lewat adb (lihat README); kalau belum, nyalakan manual lewat tombol di atas.")
     }
 
     private fun renderModes() {
@@ -583,7 +583,7 @@ class MainActivity : Activity() {
         b2 = u.btn("", false) { pick("sleepEnd", 300) }
         u.pair(c, b1, b2)
         c.addView(st); c.addView(rep)
-        c.addView(u.tv("Tips awet: aktifkan Mode Pesawat/matikan data bila tidak menunggu telepon, jangan charge semalaman (pakai batas 80% / perlindungan baterai di pengaturan vivo), dan biarkan layar mati.", 11f, u.grey))
+        u.fold(c, "Tips tidur awet", "Tips awet: aktifkan Mode Pesawat/matikan data bila tidak menunggu telepon, jangan charge semalaman (pakai batas 80% / perlindungan baterai di pengaturan vivo), dan biarkan layar mati.")
         sleepRender = render
         render()
     }
@@ -592,7 +592,7 @@ class MainActivity : Activity() {
     private var screenRender: () -> Unit = {}
 
     private fun buildScreen() {
-        val c = u.section(content, "LAYAR", "Layar Mati Otomatis", "my2")
+        val c = u.section(content, "LAYAR", "Layar Mati Otomatis", "my2", null, "", false)
         val st = u.tv("", 12f, u.grey)
         val vals = intArrayOf(15000, 30000, 60000, 120000, 300000, 600000, 1800000, Int.MAX_VALUE)
         val names = arrayOf("15 dtk", "30 dtk", "1 mnt", "2 mnt", "5 mnt", "10 mnt", "30 mnt", "Tak pernah")
@@ -635,7 +635,7 @@ class MainActivity : Activity() {
         }
         c.addView(keep.first)
         if (P.bool(this, "keepOn", false)) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        c.addView(u.tv("\u201CTak pernah\u201D memakai batas waktu maksimum sistem; sebagian HP (mis. vivo) bisa membatasinya. Layar menyala terus = baterai cepat habis, jadi kembalikan setelah selesai.", 11f, u.grey))
+        u.fold(c, "Soal “Tak pernah”", "\u201CTak pernah\u201D memakai batas waktu maksimum sistem; sebagian HP (mis. vivo) bisa membatasinya. Layar menyala terus = baterai cepat habis, jadi kembalikan setelah selesai.")
         screenRender = render
         render()
     }
@@ -663,21 +663,28 @@ class MainActivity : Activity() {
         }
         c.addView(u.tv("PILIH EQUALIZER", 11f, u.blue, true).apply { setPadding(0, u.dp(10), 0, u.dp(4)) })
         val pdesc = u.tv("", 12f, u.grey)
-        val chips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        fun chip(t: String, onClick: () -> Unit) {
+        fun chipRow(label: String?): LinearLayout {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            if (label != null) c.addView(u.tv(label.uppercase(), 10f, u.grey, true).apply { setPadding(0, u.dp(8), 0, u.dp(3)) })
+            c.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(row) })
+            return row
+        }
+        fun chip(row: LinearLayout, t: String, onClick: () -> Unit) {
             val b = Button(this).apply {
                 text = t; isAllCaps = false; textSize = 12f; setTextColor(Color_WHITE); minHeight = 0; minimumHeight = 0
                 background = u.rr(u.inC, 16, u.line); setPadding(u.dp(14), 0, u.dp(14), 0); setOnClickListener { onClick() }
             }
-            chips.addView(b, LinearLayout.LayoutParams(-2, u.dp(38)).apply { rightMargin = u.dp(6) })
+            row.addView(b, LinearLayout.LayoutParams(-2, u.dp(38)).apply { rightMargin = u.dp(6) })
         }
-        chip("\u2728 Otomatis") { AudioBrain.auto(this); pdesc.text = "Otomatis: preset dipilih menurut perangkat dan genre lagu."; audioRender() }
-        for (p in AudioBrain.LIB) chip(p.name) {
-            if (!AudioBrain.enabled(this)) { P.putBool(this, "audioOn", true); AudioBrain.start(this) }
-            AudioBrain.applyPreset(this, p); pdesc.text = p.name + ": " + p.desc; audioRender()
+        chip(chipRow(null), "\u2728 Otomatis") { AudioBrain.auto(this); pdesc.text = "Otomatis: preset dipilih menurut perangkat dan genre lagu."; audioRender() }
+        for (cat in AudioBrain.CATS) {
+            val row = chipRow(cat)
+            for (p in AudioBrain.LIB.filter { it.cat == cat }) chip(row, p.name) {
+                if (!AudioBrain.enabled(this)) { P.putBool(this, "audioOn", true); AudioBrain.start(this) }
+                AudioBrain.applyPreset(this, p); pdesc.text = p.name + ": " + p.desc; audioRender()
+            }
         }
-        val hs = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(chips) }
-        c.addView(hs); c.addView(pdesc)
+        c.addView(pdesc)
         c.addView(u.tv("5 PITA SUARA (geser untuk atur sendiri)", 11f, u.blue, true).apply { setPadding(0, u.dp(10), 0, u.dp(2)) })
         for (k in 0 until 5) {
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
@@ -699,7 +706,7 @@ class MainActivity : Activity() {
             row.addView(sb, LinearLayout.LayoutParams(0, -2, 1f)); row.addView(tvv, LinearLayout.LayoutParams(u.dp(56), -2))
             c.addView(row)
         }
-        c.addView(u.tv(AudioBrain.INFO.joinToString("\n\n"), 11f, u.grey).apply { setPadding(0, u.dp(6), 0, u.dp(2)) })
+        u.fold(c, "Apa arti tiap pita?", AudioBrain.INFO.joinToString("\n\n"))
         val bassLab = u.tv("", 12f, Color_WHITE, true)
         fun bassTxt(v: Int) { bassLab.text = "Bass tambahan: " + (if (v == 0) "ikut preset" else "" + v + "%") }
         bassTxt(P.int(this, "bassUser", 0))
@@ -737,7 +744,7 @@ class MainActivity : Activity() {
         r.addView(bc, LinearLayout.LayoutParams(0, u.dp(44), 1f).apply { leftMargin = u.dp(3); rightMargin = u.dp(3) })
         c.addView(r, LinearLayout.LayoutParams(-1, -2).apply { topMargin = u.dp(8) })
         c.addView(tm)
-        c.addView(u.tv("Slider = EQ manual (otomatis berhenti sampai ketuk \u201COtomatis Lagi\u201D). \u201CSimpan Sebagai Selera\u201D membuat aplikasi belajar: selisih slider dari preset dicampur ke perangkat + genre itu. Timer: 2 menit terakhir volume turun pelan, lalu musik dijeda dan volume dikembalikan. EQ hanya mengubah suara pada pemutar yang mengumumkan sesi audionya (Spotify, VLC, Poweramp, Musicolet, dll.); YouTube/Chrome umumnya tidak. Status jujur tertulis di atas.", 11f, u.grey))
+        u.fold(c, "Cara kerja & batasan", "Slider = EQ manual (otomatis berhenti sampai ketuk \u201COtomatis Lagi\u201D). \u201CSimpan Sebagai Selera\u201D membuat aplikasi belajar: selisih slider dari preset dicampur ke perangkat + genre itu. Timer: 2 menit terakhir volume turun pelan, lalu musik dijeda dan volume dikembalikan. EQ hanya mengubah suara pada pemutar yang mengumumkan sesi audionya (Spotify, VLC, Poweramp, Musicolet, dll.); YouTube/Chrome umumnya tidak. Status jujur tertulis di atas.")
         audioRender = { render(); tm.text = if (MusicSleep.active()) "Timer aktif: sisa sekitar " + MusicSleep.remainMin() + " menit" else "" }
         audioRender()
     }
@@ -755,12 +762,18 @@ class MainActivity : Activity() {
 
     private fun buildFx() {
         val c = u.section(content, "EFEK SUARA SISTEM", "DeepField vivo / iQOO", "fx", null,
-            "Efek bawaan (DeepField, Mega bas, Surround panorama, Suara jernih) hanya aktif saat earphone kabel/TWS tersambung dan dikendalikan aplikasi sistem. jholy2 membukanya, MEMPELAJARI pengaturan yang kamu ubah, lalu menerapkannya otomatis.")
+            "Efek bawaan (DeepField, Mega bas, Surround panorama, Suara jernih) hanya aktif saat earphone kabel/TWS tersambung. vivo menyimpan statusnya di dalam aplikasinya sendiri, jadi jholy2 tidak bisa mengubahnya dari luar \u2014 yang tersedia adalah jalan pintas satu ketukan ke panelnya.", false)
         val out = u.tv("", 11f, u.grey).apply { typeface = android.graphics.Typeface.MONOSPACE }
         c.addView(u.btn("Buka DeepField / Efek Suara vivo") { toast(VivoFx.open(this)) })
         c.addView(u.btn("Lihat Efek Audio di HP", false) { out.text = VivoFx.effectsDump() })
-        c.addView(u.tv("CARA MEMPELAJARI", 11f, u.blue, true).apply { setPadding(0, u.dp(10), 0, u.dp(2)) })
-        c.addView(u.tv("1) Sambungkan earphone, ketuk Rekam Awal.  2) Buka DeepField, pilih efek (mis. Mega bas).  3) Kembali ke sini, ketuk Bandingkan.  4) Simpan sebagai profil, lalu atur otomatis untuk Kabel / TWS.", 12f, u.grey))
+        c.addView(u.tv("Tombol cepat: tarik panel notifikasi, ketuk ikon pensil, lalu tambahkan tile \u201CDeepField\u201D.", 11f, u.grey).apply { setPadding(0, u.dp(8), 0, u.dp(4)) })
+        val advBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = android.view.View.GONE }
+        c.addView(u.btn("Lanjutan: eksperimen merekam pengaturan", false) {
+            advBox.visibility = if (advBox.visibility == android.view.View.GONE) android.view.View.VISIBLE else android.view.View.GONE
+        })
+        c.addView(advBox)
+        advBox.addView(u.tv("CARA MEMPELAJARI", 11f, u.blue, true).apply { setPadding(0, u.dp(10), 0, u.dp(2)) })
+        advBox.addView(u.tv("1) Sambungkan earphone, ketuk Rekam Awal.  2) Buka DeepField, pilih efek (mis. Mega bas).  3) Kembali ke sini, ketuk Bandingkan.  4) Simpan sebagai profil, lalu atur otomatis untuk Kabel / TWS.", 12f, u.grey))
         val b1 = u.btn("1. Rekam Awal", false) {
             out.text = "Merekam..."
             Thread {
@@ -779,14 +792,14 @@ class MainActivity : Activity() {
                     runOnUiThread {
                         fxLast = ch
                         val au = ch.count { it.audio }
-                        out.text = if (ch.isEmpty()) "Tidak ada perubahan pengaturan sistem terdeteksi (" + r.second + ").\nArtinya vivo menyimpan status efek di dalam aplikasinya sendiri sehingga tidak bisa dikendalikan dari luar. Panelnya tetap bisa dibuka dengan tombol di atas."
+                        out.text = if (ch.isEmpty()) "Tidak ada perubahan pengaturan sistem terdeteksi (" + r.second + ").\nArtinya status efek disimpan di dalam aplikasi vivo dan tidak bisa dikendalikan dari luar."
                         else "Perubahan: " + ch.size + " (" + au + " berbau audio \u2605)\n" + ch.take(40).joinToString("\n") { (if (it.audio) "\u2605 " else "  ") + it.key + ": " + (it.old ?: "-") + " \u2192 " + (it.now ?: "-") }
                     }
                 }
             }.start()
         }
-        u.pair(c, b1, b2)
-        c.addView(u.btn("3. Simpan Sebagai Profil", false) {
+        u.pair(advBox, b1, b2)
+        advBox.addView(u.btn("3. Simpan Sebagai Profil", false) {
             if (fxLast.none { it.audio }) toast("Belum ada perubahan audio untuk disimpan. Rekam, ubah efek, lalu Bandingkan.")
             else {
                 val et = EditText(this).apply { hint = "Nama profil, mis. Mega bas kabel"; setTextColor(Color_WHITE); setHintTextColor(u.grey) }
@@ -798,11 +811,11 @@ class MainActivity : Activity() {
                     }.setNegativeButton("Batal", null).show()
             }
         })
-        c.addView(out)
-        c.addView(u.tv("PROFIL TERSIMPAN", 11f, u.blue, true).apply { setPadding(0, u.dp(12), 0, 0) })
+        advBox.addView(out)
+        advBox.addView(u.tv("PROFIL TERSIMPAN", 11f, u.blue, true).apply { setPadding(0, u.dp(12), 0, 0) })
         val profBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        c.addView(profBox)
-        c.addView(u.tv("Profil menulis ulang pengaturan sistem yang tadi berubah (izin WRITE_SECURE_SETTINGS dari adb sudah dipakai). \u201CKembalikan\u201D memulihkan nilai sebelumnya. Otomatis Kabel/TWS berjalan saat jenis earphone berganti.", 11f, u.grey))
+        advBox.addView(profBox)
+        advBox.addView(u.tv("Profil menulis ulang pengaturan sistem yang tadi berubah (izin WRITE_SECURE_SETTINGS dari adb sudah dipakai). \u201CKembalikan\u201D memulihkan nilai sebelumnya. Otomatis Kabel/TWS berjalan saat jenis earphone berganti.", 11f, u.grey))
         fxRender = {
             profBox.removeAllViews()
             val names = VivoFx.names(this)
@@ -952,7 +965,7 @@ class MainActivity : Activity() {
             renderHistory(); refresh(); hvMsg.text = "Dihitung ulang dari data yang sama \u2014 riwayat bulan ini diperbarui, tidak diduplikasi."
         })
         hvMsg = u.tv("Riwayat dicatat otomatis tiap bulan selama aplikasi dipakai.", 12f, u.grey); c.addView(hvMsg)
-        c.addView(u.tv("Kenapa akurat? Health dihitung dari BATTERY_PROPERTY_CHARGE_COUNTER dan cycle count asli Android: kapasitas saat ini dibagi kapasitas desain \u00D7 100%.", 12f, u.grey))
+        u.fold(c, "Kenapa akurat?", "Kenapa akurat? Health dihitung dari BATTERY_PROPERTY_CHARGE_COUNTER dan cycle count asli Android: kapasitas saat ini dibagi kapasitas desain \u00D7 100%.")
     }
 
     private fun renderHistory() {
@@ -990,7 +1003,7 @@ class MainActivity : Activity() {
         c.addView(u.btn("Buka Panel Internet", false) {
             open(Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY))
         })
-        c.addView(u.tv("Kecepatan di atas adalah profil estimasi. Kecepatan sebenarnya ditampilkan dari data sistem. Turbo memakai baterai lebih banyak, Hemat menambah estimasi.", 11f, u.grey))
+        u.fold(c, "Soal profil kecepatan", "Kecepatan di atas adalah profil estimasi. Kecepatan sebenarnya ditampilkan dari data sistem. Turbo memakai baterai lebih banyak, Hemat menambah estimasi.")
     }
 
     private fun renderNets() {
@@ -1164,7 +1177,7 @@ class MainActivity : Activity() {
 
         val cc = u.box(cleanPanel)
         cc.addView(u.tv("PEMBERSIH", 11f, u.blue, true)); cc.addView(u.tv("Bersihkan & Tinjau", 22f, Color_WHITE, true))
-        cc.addView(u.tv("Android 14+ tidak mengizinkan aplikasi lain menghentikan proses aplikasi lain, jadi JHOLY tidak menghapus apa pun di luar dirinya. Yang bisa dilakukan: bersihkan cache JHOLY dan membuka pengaturan sistem yang tepat.", 12f, u.grey))
+        u.fold(cc, "Batas pembersihan", "Android 14+ tidak mengizinkan aplikasi lain menghentikan proses aplikasi lain, jadi JHOLY tidak menghapus apa pun di luar dirinya. Yang bisa dilakukan: bersihkan cache JHOLY dan membuka pengaturan sistem yang tepat.")
         cleanRes = u.tv("Siap membersihkan cache JHOLY.", 14f, Color_WHITE); cleanRes.setPadding(0, u.dp(10), 0, 0); cc.addView(cleanRes)
         cc.addView(u.btn("Bersihkan Cache JHOLY") {
             var freed = 0L
@@ -1182,7 +1195,7 @@ class MainActivity : Activity() {
             try { startActivityForResult(Intent(android.os.storage.StorageManager.ACTION_CLEAR_APP_CACHE), RC_CACHE) }
             catch (e: Exception) { toast("HP ini tidak punya layar hapus cache massal. Ketuk nama aplikasi di daftar, lalu Penyimpanan, Hapus cache.") }
         })
-        cc.addView(u.tv("Memakai layar resmi sistem (butuh Akses Semua File) dan kamu yang mengonfirmasi. Cara lain lewat laptop: adb shell pm trim-caches 999G", 11f, u.grey))
+        u.fold(cc, "Cara kerja", "Memakai layar resmi sistem (butuh Akses Semua File) dan kamu yang mengonfirmasi. Cara lain lewat laptop: adb shell pm trim-caches 999G")
         cc.addView(u.tv("FILE SAMPAH", 11f, u.orange, true).apply { setPadding(0, u.dp(14), 0, 0) })
         cc.addView(u.btn("Pindai File Sampah") { scanJunk() })
         cc.addView(u.btn("Cari File Terbesar (>50 MB)", false) { scanBig() })

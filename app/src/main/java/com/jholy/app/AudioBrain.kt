@@ -54,21 +54,40 @@ object AudioBrain {
         "3,6 kHz \u2022 Kejelasan: artikulasi vokal, petikan gitar, snare. Berlebih = tajam, melengking, melelahkan telinga.",
         "14 kHz \u2022 Kilau: simbal, desis, \u201Cudara\u201D ruang. Kurang = tumpul; berlebih = berdesis.")
 
-    class EqPreset(val name: String, val desc: String, val b: IntArray)
+    class EqPreset(val name: String, val desc: String, val b: IntArray, val cat: String = "Umum")
+    val CATS = listOf("Umum", "Bass", "Genre", "Suara & Fungsi")
     val LIB = listOf(
-        EqPreset("Flat", "Tanpa perubahan \u2014 suara asli.", intArrayOf(0, 0, 0, 0, 0)),
-        EqPreset("Harian Enak", "Hangat dan jernih, aman untuk semua lagu.", intArrayOf(2, 1, 0, 1, 2)),
-        EqPreset("Bass Mantap", "Bass tebal tapi vokal tetap terdengar.", intArrayOf(5, 3, -1, 0, 1)),
-        EqPreset("Dangdut / DJ", "Bass dan kendang menonjol, treble berkilau.", intArrayOf(5, 2, -1, 2, 3)),
-        EqPreset("Hip-hop", "Bass dalam dengan vokal rap tegas.", intArrayOf(5, 3, 0, 1, 2)),
-        EqPreset("EDM / Elektronik", "Dentuman kuat dan synth cerah.", intArrayOf(5, 1, 0, 2, 4)),
-        EqPreset("Pop", "Vokal depan, bass secukupnya.", intArrayOf(1, 2, 2, 2, 1)),
-        EqPreset("Rock", "Bentuk V: gitar dan drum bertenaga.", intArrayOf(4, 2, -1, 2, 4)),
-        EqPreset("Akustik / Jazz", "Natural, hangat, detail petikan terjaga.", intArrayOf(2, 2, 1, 2, 2)),
-        EqPreset("Klasik", "Lapang dan detail, bass tidak dominan.", intArrayOf(1, 0, -1, 1, 3)),
-        EqPreset("Vokal / Podcast", "Suara bicara jelas dan dekat.", intArrayOf(-2, 0, 3, 3, 1)),
-        EqPreset("Volume Kecil", "Loudness: bass dan treble dibantu saat volume rendah.", intArrayOf(5, 2, 0, 2, 4)),
-        EqPreset("Malam / Santai", "Lembut, treble diredam supaya tidak capek.", intArrayOf(1, 1, 0, -2, -4)))
+        EqPreset("Flat", "Tanpa perubahan \u2014 suara asli.", intArrayOf(0, 0, 0, 0, 0), "Umum"),
+        EqPreset("Harian Enak", "Hangat dan jernih, aman untuk semua lagu.", intArrayOf(2, 1, 0, 1, 2), "Umum"),
+        EqPreset("Seimbang Jernih", "Hampir flat, sedikit detail di atas \u2014 cocok untuk dengar lama.", intArrayOf(1, 0, 0, 2, 2), "Umum"),
+        EqPreset("Hangat Santai", "Bulat dan empuk, treble halus. Enak untuk earphone yang tajam.", intArrayOf(2, 2, 1, -1, -2), "Umum"),
+        EqPreset("Terang & Lapang", "Treble dan udara ruang lebih terbuka, bass tetap rapi.", intArrayOf(1, 0, 0, 3, 4), "Umum"),
+        EqPreset("Bass Ringan", "Tambahan bass tipis, tetap bersih.", intArrayOf(3, 2, 0, 0, 0), "Bass"),
+        EqPreset("Bass Mantap", "Bass tebal tapi vokal tetap terdengar.", intArrayOf(5, 3, -1, 0, 1), "Bass"),
+        EqPreset("Bass Super", "Bass sangat tebal. Anti-pecah otomatis menurunkan level; hati-hati di volume tinggi.", intArrayOf(6, 4, -1, 0, 1), "Bass"),
+        EqPreset("Dentuman Dalam", "Fokus sub-bass 60 Hz, bass atas dikurangi supaya tidak boomy.", intArrayOf(6, 0, -1, 1, 2), "Bass"),
+        EqPreset("Dangdut / DJ", "Bass dan kendang menonjol, treble berkilau.", intArrayOf(5, 2, -1, 2, 3), "Bass"),
+        EqPreset("Club / Dugem", "Kick keras, tengah dikosongkan, hi-hat cerah.", intArrayOf(6, 2, -2, 1, 3), "Bass"),
+        EqPreset("Hip-hop", "Bass dalam dengan vokal rap tegas.", intArrayOf(5, 3, 0, 1, 2), "Genre"),
+        EqPreset("R&B / Soul", "Bass bulat, vokal halus dan hangat.", intArrayOf(4, 3, 1, 0, 1), "Genre"),
+        EqPreset("EDM / Elektronik", "Dentuman kuat dan synth cerah.", intArrayOf(5, 1, 0, 2, 4), "Genre"),
+        EqPreset("Pop", "Vokal depan, bass secukupnya.", intArrayOf(1, 2, 2, 2, 1), "Genre"),
+        EqPreset("K-pop / Pop Cerah", "Vokal dan rap jernih, hi-hat berkilau, bass padat.", intArrayOf(3, 1, 1, 3, 3), "Genre"),
+        EqPreset("Rock", "Bentuk V: gitar dan drum bertenaga.", intArrayOf(4, 2, -1, 2, 4), "Genre"),
+        EqPreset("Metal", "V tajam: kick dan distorsi gitar menonjol, tengah dikurangi.", intArrayOf(4, 1, -3, 3, 4), "Genre"),
+        EqPreset("Akustik / Jazz", "Natural, hangat, detail petikan terjaga.", intArrayOf(2, 2, 1, 2, 2), "Genre"),
+        EqPreset("Klasik", "Lapang dan detail, bass tidak dominan.", intArrayOf(1, 0, -1, 1, 3), "Genre"),
+        EqPreset("Lo-fi / Chill", "Hangat dan gelap, treble digulung seperti kaset.", intArrayOf(3, 2, -1, -3, -5), "Genre"),
+        EqPreset("Sholawat / Qasidah", "Vokal dan rebana jelas, bass lembut.", intArrayOf(2, 2, 2, 2, 0), "Genre"),
+        EqPreset("Live / Konser", "Terasa seperti panggung: bass padat, atmosfer atas terbuka.", intArrayOf(3, 0, -1, 2, 3), "Genre"),
+        EqPreset("Vokal / Podcast", "Suara bicara jelas dan dekat.", intArrayOf(-2, 0, 3, 3, 1), "Suara & Fungsi"),
+        EqPreset("Vokal Hangat", "Vokal penuh dan dekat, tidak tajam.", intArrayOf(0, 2, 3, 1, -1), "Suara & Fungsi"),
+        EqPreset("Film / Bioskop", "Ledakan bertenaga, dialog tetap jelas.", intArrayOf(4, 2, 1, 2, 3), "Suara & Fungsi"),
+        EqPreset("Gaming / Langkah Kaki", "Langkah, tembakan, dan arah suara lebih terdengar.", intArrayOf(-2, -1, 1, 4, 3), "Suara & Fungsi"),
+        EqPreset("Speaker Jernih", "Untuk speaker HP: bass terlalu dalam dibuang supaya tidak pecah.", intArrayOf(-3, -1, 1, 3, 2), "Suara & Fungsi"),
+        EqPreset("Volume Kecil", "Loudness: bass dan treble dibantu saat volume rendah.", intArrayOf(5, 2, 0, 2, 4), "Suara & Fungsi"),
+        EqPreset("Dengar Lama", "Lembut dan tidak melelahkan telinga untuk sesi panjang.", intArrayOf(1, 1, 0, -1, -2), "Suara & Fungsi"),
+        EqPreset("Malam / Santai", "Lembut, treble diredam supaya tidak capek.", intArrayOf(1, 1, 0, -2, -4), "Suara & Fungsi"))
 
     @Volatile var manualName = ""
     @Volatile var headroom = true
@@ -218,6 +237,9 @@ object AudioBrain {
             try { b = BassBoost(0, sid); b.setEnabled(true) } catch (_: Exception) {}
             val f = Fx(e, b)
             fx[sid] = f; who[sid] = pkg; born.getOrPut(sid) { System.currentTimeMillis() }
+            // pemutar tidak selalu mengumumkan penutupan sesi: simpan maks 2 sesi terbaru per aplikasi, lepas yang lebih lama
+            val same = fx.keys.filter { it != sid && who[it] == pkg }.sortedBy { born[it] ?: 0L }
+            for (o in same.dropLast(1)) closeSession(c, o)
             if (fx.size > 10) { val old = fx.keys.first { it != sid }; closeSession(c, old) }
             setBands(f, currentBands(c), curBass())
             Dbg.add(c, "audio: EQ terpasang di sesi " + sid + " (" + pkg + ", " + src + ")")
@@ -230,7 +252,7 @@ object AudioBrain {
 
     @Synchronized fun closeSession(c: Context, sid: Int) {
         val f = fx.remove(sid) ?: return
-        who.remove(sid)
+        who.remove(sid); born.remove(sid)
         try { f.eq.release() } catch (_: Exception) {}
         try { f.bb?.release() } catch (_: Exception) {}
         saveSessions(c)

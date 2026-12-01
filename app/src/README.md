@@ -1,0 +1,1 @@
+- Judul tiap tab (Hemat, Audio, Baterai, Alat), catatan panjang di semua kartu jadi lipatan ⓘ, kartu Layar, Notifikasi, dan Log tertutup secara awal.
