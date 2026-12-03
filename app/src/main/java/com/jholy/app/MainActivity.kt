@@ -1,6 +1,4 @@
-cd /workspaces/JHOLY
-mv -f MainActivity.kt app/src/main/java/com/jholy/app/MainActivity.kt
-grep -n "hvCalc.text" app/src/main/java/com/jholy/app/MainActivity.ktpackage com.jholy.app
+package com.jholy.app
 
 import android.Manifest
 import android.app.Activity
