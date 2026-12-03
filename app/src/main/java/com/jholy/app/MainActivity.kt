@@ -51,6 +51,12 @@ class MainActivity : Activity() {
     private lateinit var stInfo: TextView
     private var syncing = false
     private var realDrain = -1f
+    private lateinit var tDrain: TextView; private lateinit var tIdle: TextView; private lateinit var tvChargeTitle: TextView
+    private lateinit var aStatus: TextView; private lateinit var aTag: TextView; private lateinit var aAdvBox: LinearLayout
+    private lateinit var aApps: LinearLayout; private lateinit var aIdle: TextView; private lateinit var aLimRow: LinearLayout
+    private var boros: Map<String, Anti.Boros> = emptyMap()
+    private var lastUsage: Usage? = null
+    private var advSig = ""; private var appSig = ""
     private val RC_CACHE = 78
     private lateinit var cacheBox: LinearLayout
     private lateinit var cacheRes: TextView
@@ -135,7 +141,7 @@ class MainActivity : Activity() {
         buildNav()
         val root = content
         content = pages[0]; safe { buildHero() }; safe { buildSot() }; safe { buildDoctor() }; safe { buildCrash() }; safe { buildSetup() }
-        content = pages[1]; safe { u.pageHead(content, "Hemat", "Mode hemat, tidur, layar, notifikasi") }; safe { buildMode() }; safe { buildSleep() }; safe { buildScreen() }; safe { buildNotif() }
+        content = pages[1]; safe { u.pageHead(content, "Hemat", "Mode hemat, tidur, layar, notifikasi") }; safe { buildMode() }; safe { buildAnti() }; safe { buildSleep() }; safe { buildScreen() }; safe { buildNotif() }
         content = pages[2]; safe { u.pageHead(content, "Audio", "Equalizer, preset, efek suara") }; safe { buildEq() }; safe { buildAudio() }; safe { buildFx() }
         content = pages[3]; safe { u.pageHead(content, "Baterai", "Kesehatan dan riwayat baterai") }; safe { buildHealth() }; safe { buildChart() }
         content = pages[4]; safe { u.pageHead(content, "Alat", "Pembersih, log, dan bantuan") }; safe { buildTabs() }; safe { buildLog() }
@@ -312,9 +318,9 @@ class MainActivity : Activity() {
         val dr = Samples.drainPerHour(d)
         realDrain = dr
         val pct = info?.percent ?: -1
-        chartInfo.text = if (dr < 0f) "Belum cukup data untuk menghitung laju pemakaian." else
-            String.format(Locale.US, "Rata-rata pemakaian %.1f%% per jam saat tidak mengisi.", dr) +
-            (if (dr > 0.1f && pct > 0) "\nPerkiraan habis dalam " + Est.fmt((pct / dr * 60f).toInt()) + " bila pola ini berlanjut." else "")
+        chartInfo.text = (if (dr < 0f) "Belum cukup data untuk grafik 24 jam." else
+            "Rata-rata 24 jam terakhir saat tidak mengisi: " + Calc.n2(dr.toDouble()) + "%/jam.") +
+            "\nDrain jendela aktif: " + Anti.drainText(this) + " (baterai terpakai \u00F7 jam jendela)."
     }
 
     // ---------- Header kucing ----------
@@ -856,21 +862,23 @@ class MainActivity : Activity() {
         hBar = u.bar(Color_WHITE); c.addView(hBar)
         hBarTx = u.tv("", 13f, Color_WHITE, true); c.addView(hBarTx)
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        fun tile(l: String): TextView {
+        fun tile(l: String, r: LinearLayout = row): TextView {
             val b = u.box(null, u.card, 10, 16, 10); b.addView(u.tv(l, 11f, u.grey))
             val v = u.tv("-", 15f, Color_WHITE, true); b.addView(v)
             b.layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { topMargin = u.dp(10); leftMargin = u.dp(3); rightMargin = u.dp(3) }
-            row.addView(b); return v
+            r.addView(b); return v
         }
-        tTemp = tile("Suhu"); tHealth = tile("Kesehatan"); tEst = tile("Estimasi"); c.addView(row)
+        tTemp = tile("Suhu"); tHealth = tile("Kesehatan"); tEst = tile("Sisa SOT"); c.addView(row)
+        val row2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        tDrain = tile("Drain / jam", row2); tIdle = tile("Idle semalam", row2); c.addView(row2)
         val cb = u.box(c, u.card, 12, 16, 10)
-        cb.addView(u.tv("120W FlashCharge", 16f, Color_WHITE, true))
-        cb.addView(u.tv("Siap mengisi daya super cepat", 12f, u.grey))
+        tvChargeTitle = u.tv("Daya Cas", 16f, Color_WHITE, true); cb.addView(tvChargeTitle)
+        cb.addView(u.tv("Watt = Volt \u00D7 Ampere dari sensor baterai", 12f, u.grey))
         tvChargeState = u.tv("", 14f, u.green, true); cb.addView(tvChargeState)
         tvChargeSub = u.tv("", 12f, u.grey); cb.addView(tvChargeSub)
         c.addView(u.btn("Scan Sekarang \u2022 Realtime") {
             scanMsg.text = "Memindai..."; loadUsage(); renderApps()
-            val n = apps.count { share(it) >= 10f }
+            val n = boros.values.count { it.flagged }
             scanMsg.text = if (!UsageStatsHelper.hasPermission(this)) "Izin Akses Penggunaan belum aktif" else "Scan selesai \u2022 " + apps.size + " aplikasi \u2022 " + n + " terdeteksi boros"
         }.apply { background = u.rr(android.graphics.Color.parseColor("#10131A"), 14, u.blue); setTextColor(u.blue) })
         scanMsg = u.tv("Scan langsung \u2014 tanpa delay. Tidak mengubah aplikasi asli di HP kamu.", 12f, Color_WHITE); c.addView(scanMsg)
@@ -878,7 +886,7 @@ class MainActivity : Activity() {
 
     // ---------- 4. Kalibrasi baterai ----------
     private val calSteps = arrayOf(
-        arrayOf("Cas sampai 100% tanpa putus", "Colok charger 120W, biarkan sampai 100%. Jangan cabut di tengah jalan.", "\u00B148 menit", "Jangan dipakai berat saat mengisi langkah ini."),
+        arrayOf("Cas sampai 100% tanpa putus", "Colok charger bawaan, biarkan sampai 100%. Jangan cabut di tengah jalan.", "\u00B148 menit", "Jangan dipakai berat saat mengisi langkah ini."),
         arrayOf("Pakai HP sampai 5% tanpa ngecas", "Pakai seperti biasa sampai sisa 5%. Jangan colok charger sama sekali.", "\u00B1432 menit", "Berhenti di 5% \u2014 jangan dipaksa sampai 0%."),
         arrayOf("Diamkan 30 menit", "Matikan layar, jangan dipakai & jangan dicas selama 30 menit penuh.", "\u00B130 menit", "Biarkan baterai istirahat agar sensor tenang."),
         arrayOf("Cas lagi sampai 100% tanpa putus", "Cas lagi sampai 100% tanpa dicabut. Setelah penuh, kalibrasi selesai.", "\u00B152 menit", "Setelah 100%, cabut charger dan pakai seperti biasa."))
@@ -940,7 +948,7 @@ class MainActivity : Activity() {
         hero.addView(u.tv("Estimasi dari sensor kapasitas baterai.", 13f, Color_WHITE))
         val calc = u.box(c, u.inC, 14, 16, 10)
         calc.addView(u.tv("PERHITUNGAN TRANSPARAN", 11f, u.grey, true))
-        hvCalc = u.tv("-", 18f, Color_WHITE, true); calc.addView(hvCalc)
+        hvCalc = u.tv("-", 17f, Color_WHITE, true); calc.addView(hvCalc)
         hvDes = u.tv("Kapasitas Desain: " + ChargingHelper.DESIGN_MAH + " mAh", 13f, Color_WHITE); calc.addView(hvDes)
         hvCur = u.tv("", 13f, Color_WHITE); calc.addView(hvCur)
         hvBar = u.bar(); calc.addView(hvBar)
@@ -965,7 +973,7 @@ class MainActivity : Activity() {
             renderHistory(); refresh(); hvMsg.text = "Dihitung ulang dari data yang sama \u2014 riwayat bulan ini diperbarui, tidak diduplikasi."
         })
         hvMsg = u.tv("Riwayat dicatat otomatis tiap bulan selama aplikasi dipakai.", 12f, u.grey); c.addView(hvMsg)
-        u.fold(c, "Kenapa akurat?", "Kenapa akurat? Health dihitung dari BATTERY_PROPERTY_CHARGE_COUNTER dan cycle count asli Android: kapasitas saat ini dibagi kapasitas desain \u00D7 100%.")
+        u.fold(c, "Kenapa akurat?", "Kenapa akurat? Kapasitas penuh terukur dari BATTERY_PROPERTY_CHARGE_COUNTER \u00F7 level baterai, dibagi kapasitas desain = kesehatan %. Kesehatan mAh = kapasitas desain \u00D7 kesehatan %. Cycle count dari Android.")
     }
 
     private fun renderHistory() {
@@ -1147,7 +1155,7 @@ class MainActivity : Activity() {
         val hd = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         hd.addView(u.tv("Semua Aplikasi yang boros baterai", 20f, Color_WHITE, true), LinearLayout.LayoutParams(0, -2, 1f))
         tmah = u.pill("", u.orange); hd.addView(tmah); scanPanel.addView(hd)
-        scanPanel.addView(u.tv("Urut otomatis dari paling boros ke paling irit. Matikan Background untuk langsung memangkas total boros realtime.", 12f, u.grey))
+        scanPanel.addView(u.tv("Boros = latar belakang jauh lebih lama dari layar DAN porsi baterainya besar. Sering dibuka saja tidak dianggap boros. Urut dari pemakaian layar terlama.", 12f, u.grey))
         val c = u.box(scanPanel)
         val fr = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         filterBtns = arrayOf("Semua", "Boros Saja", "Normal").mapIndexed { i, n ->
@@ -1167,7 +1175,7 @@ class MainActivity : Activity() {
         permBtn = u.btn("Izinkan Akses Penggunaan") { open(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }; c.addView(permBtn)
         val la = u.btn("Batasi Semua yang Boros") {
             val s = P.limited(this); var n = 0
-            apps.filter { share(it) >= 10f }.forEach { s.add(it.pkg); n++ }
+            boros.values.filter { it.flagged }.forEach { s.add(it.app.pkg); n++ }
             P.putLimited(this, s); renderApps(); refresh(); toast("$n aplikasi ditandai. Terapkan di sistem lewat tombol 'Atur di pengaturan sistem' pada tiap aplikasi.")
         }
         val fa = u.btn("Bebaskan Semua", false) { P.putLimited(this, emptySet()); renderApps(); refresh() }
@@ -1314,22 +1322,24 @@ class MainActivity : Activity() {
     }
 
     private fun loadUsage() {
-        val us = UsageStatsHelper.read(this, sotFrom())
+        val us = UsageStatsHelper.read(this, Anti.windowStart(this))
+        lastUsage = us
         apps = us.apps
         sotMs = if (us.screenMs > 0L) us.screenMs else apps.sumOf { it.ms }
+        boros = Anti.apps(this, apps).associateBy { it.app.pkg }
     }
 
     private fun renderApps() {
         val lim = P.limited(this)
         filterBtns.forEachIndexed { k, b -> b.background = if (k == filter) u.rr(u.blue, 14) else u.rr(u.inC, 14); b.setTextColor(if (k == filter) u.onAcc else Color_WHITE) }
         val list = apps.filter { a ->
-            val boros = share(a) >= 10f
-            (filter == 0 || (filter == 1 && boros) || (filter == 2 && !boros)) && a.label.lowercase().contains(query)
+            val bad = boros[a.pkg]?.flagged == true
+            (filter == 0 || (filter == 1 && bad) || (filter == 2 && !bad)) && a.label.lowercase().contains(query)
         }
         val consumed = info?.let { ((100 - it.percent) / 100f * (if (it.fullMah > 0) it.fullMah else ChargingHelper.DESIGN_MAH)).toInt() } ?: 0
         tmah.text = "" + consumed + " mAh"
         val limShare = apps.filter { lim.contains(it.pkg) }.sumOf { share(it).toDouble() }.toFloat()
-        cntTv.text = "Menampilkan " + list.size + " dari " + apps.size + " aplikasi \u2022 " + apps.count { lim.contains(it.pkg) } + " ditandai \u2022 Total boros " + Math.round(100f - limShare) + "%"
+        cntTv.text = "Menampilkan " + list.size + " dari " + apps.size + " aplikasi \u2022 " + apps.count { lim.contains(it.pkg) } + " ditandai batasi \u2022 " + boros.values.count { it.flagged } + " terindikasi boros"
         reviewBox.removeAllViews()
         val rv = Clean.targets(apps.map { it.pkg } + packageName, packageName).take(5)
         if (rv.isNotEmpty()) reviewBox.addView(u.tv("Aplikasi terlama dipakai \u2014 tinjau pengaturannya:", 13f, u.grey, true).apply { setPadding(0, u.dp(12), 0, u.dp(4)) })
@@ -1341,6 +1351,7 @@ class MainActivity : Activity() {
         if (!UsageStatsHelper.hasPermission(this)) { appsBox.addView(u.tv("Aktifkan Akses Penggunaan untuk melihat daftar aplikasi.", 13f, u.grey)); return }
         for (a in list) {
             val sh = share(a); val isLim = lim.contains(a.pkg)
+            val bo = boros[a.pkg]; val isBad = bo?.flagged == true
             val c = u.box(appsBox, u.card, 12, 20, 10)
             val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
             top.addView(ImageView(this).apply {
@@ -1349,14 +1360,14 @@ class MainActivity : Activity() {
             })
             val mid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             mid.addView(u.tv(a.label, 16f, Color_WHITE, true))
-            mid.addView(u.tv((if (isLim) "Ditandai batasi" else "Aktif") + (if (sh >= 10f) " \u2022 Layar Lama" else "") + " \u2022 #" + (apps.indexOf(a) + 1) + " paling boros", 12f, if (isLim) u.green else u.red))
-            mid.addView(u.tv("SOT " + UsageStatsHelper.fmt(a.ms), 12f, u.grey))
+            mid.addView(u.tv(if (isBad) "\u26A0 Terindikasi boros (latar jauh lebih lama dari layar)" else if (isLim) "Ditandai batasi" else "Normal", 12f, if (isBad) u.red else if (isLim) u.green else u.grey))
+            mid.addView(u.tv("Layar " + UsageStatsHelper.fmt(a.ms) + " \u2022 Latar " + UsageStatsHelper.fmt(a.bgMs), 12f, u.grey))
             top.addView(mid, LinearLayout.LayoutParams(0, -2, 1f))
             val right = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = android.view.Gravity.END }
             right.addView(u.tv(String.format(Locale.US, "%.0f%%", sh), 20f, Color_WHITE, true))
-            right.addView(u.tv("" + (sh / 100f * consumed).toInt() + " mAh", 12f, u.grey))
+            right.addView(u.tv(if (bo != null && bo.ready) "\u2248 " + Calc.n2(bo.drainHr) + "%/jam" else "\u2013 %/jam", 12f, u.grey))
             top.addView(right); c.addView(top)
-            c.addView(u.bar(if (isLim) u.green else u.red).apply { progress = sh.toInt().coerceIn(0, 100) })
+            c.addView(u.bar(if (isBad) u.red else if (isLim) u.green else u.blue).apply { progress = sh.toInt().coerceIn(0, 100) })
             val sw = u.sw("Batasi Background", if (isLim) "Ditandai \u2022 terapkan di sistem" else "Background: ON \u2022 Jalan", isLim) { v ->
                 val s = P.limited(this)
                 if (v) { s.add(a.pkg); toast("Ditandai. Di halaman yang terbuka pilih Baterai > Dibatasi untuk " + a.label); open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + a.pkg))) } else s.remove(a.pkg)
@@ -1420,7 +1431,7 @@ class MainActivity : Activity() {
         c.addView(u.tv("Izin yang Dibutuhkan", 15f, Color_WHITE, true).apply { setPadding(0, u.dp(10), 0, u.dp(4)) })
         items.forEach { c.addView(u.tv("\u2022 $it", 12f, u.grey)) }
         c.addView(u.tv("Rumus Asli", 15f, Color_WHITE, true).apply { setPadding(0, u.dp(10), 0, u.dp(4)) })
-        c.addView(u.tv("\u2022 SOT = jumlah waktu layar aktif dari UsageStatsManager\n\u2022 Watt = Volt \u00D7 Ampere dari BatteryManager\n\u2022 Health = (Kapasitas Saat Ini / 6000) \u00D7 100%", 12f, u.grey))
+        c.addView(u.tv("\u2022 SOT = jumlah waktu layar aktif dari UsageStatsManager\n\u2022 Watt = Volt \u00D7 Ampere dari BatteryManager\n\u2022 Kesehatan mAh = kapasitas desain \u00D7 kesehatan %\n\u2022 Drain/jam = (baterai awal \u2212 akhir) \u00F7 jam jendela\n\u2022 Sisa SOT = sisa baterai % \u00F7 drain per jam SOT", 12f, u.grey))
         val f = u.box(content); f.addView(u.tv("\u25CF Privasi terjaga", 15f, u.green, true))
         f.addView(u.tv("Semua data diproses di HP, tanpa internet. jholy2 v" + Cfg.VERSION + ".", 12f, u.grey))
     }
@@ -1436,20 +1447,31 @@ class MainActivity : Activity() {
         val lim = P.limited(this)
         val limShare = apps.filter { lim.contains(it.pkg) }.sumOf { share(it).toDouble() }.toFloat()
         val e = Est.calc(pct, (sotMs / 60000).toInt(), mode, on, P.int(this, "net", 2), P.bool(this, "inet", true), limShare)
+        val sot = Anti.sot(this, pct, sotMs, e.rem)
+        val tl = Calc.tempLevel(i?.tempC ?: 0f)
+        val dtxt = Anti.drainText(this)
+        val sotTxt = Calc.fmtMin(sot.remMin) + (if (sot.measured) "" else " (perkiraan awal)")
         tvPct.text = "$pct%"
-        val hot = (i?.tempC ?: 0f) >= 37f
-        tvHot.text = if (hot) "\u25CF Panas" else "\u25CF Normal"; tvHot.setTextColor(if (hot) u.red else u.green)
-        tvBoros.text = "Total boros terdeteksi: " + Math.round(100f - limShare) + "%"
-        val realMin = if (realDrain > 0.1f && pct > 0) (pct / realDrain * 60f).toInt() else -1
-        hBar.progress = pct; hBarTx.text = "Sisa $pct% \u2022 " + Est.fmt(if (realMin >= 0) realMin else e.rem)
-        tTemp.text = if (i == null) "-" else String.format(Locale.US, "%.1f\u00B0C", i.tempC)
-        tHealth.text = if (i == null || i.healthPct < 0) "-" else "" + i.healthPct + "%"
-        tEst.text = Est.fmt(if (realMin >= 0) realMin else e.rem)
-        if (i != null) {
-            tvChargeState.text = if (i.charging) String.format(Locale.US, "Mengisi \u2022 %.1f W", i.watt) else "Tidak Ngecas"
-            tvChargeSub.text = if (i.charging) String.format(Locale.US, "%.2f V \u00D7 %d mA (daya sisi baterai)", i.voltV, i.currentMa) else "Colok charger untuk melihat watt realtime"
+        tvHot.text = "\u25CF " + Calc.tempLabel(i?.tempC ?: 0f); tvHot.setTextColor(if (tl == 2) u.red else if (tl == 1) u.orange else u.green)
+        tvBoros.text = if (dtxt == "-") "Drain per jam: sedang dihitung" else "Drain " + dtxt + " (" + Calc.n1(Anti.usedPct(this)) + "% dalam " + Calc.n2(Anti.windowHours(this)) + " jam)"
+        hBar.progress = pct; hBarTx.text = "Sisa $pct% \u2022 Sisa SOT " + sotTxt
+        tTemp.text = if (i == null) "-" else Calc.n1(i.tempC.toDouble()) + "\u00B0C"
+        tHealth.text = if (i == null || i.healthPct < 0) "-" else {
+            val l2 = Calc.healthMah(ChargingHelper.DESIGN_MAH, i.healthPct).toString() + "/" + ChargingHelper.DESIGN_MAH + " mAh"
+            val t = "" + i.healthPct + "%\n" + l2
+            android.text.SpannableString(t).apply { setSpan(android.text.style.RelativeSizeSpan(0.72f), t.indexOf('\n') + 1, t.length, 0) }
         }
-        modeEst.text = "Estimasi sekarang " + Est.fmt(e.rem) + " dengan " + Cfg.modeNames[mode] + (if (on) "." else " (mode OFF).")
+        tEst.text = Calc.fmtMin(sot.remMin)
+        tDrain.text = dtxt
+        tIdle.text = Anti.idle(this)?.let { "" + it.drop + "% / " + Calc.n1(it.hours) + " j" } ?: "-"
+        realDrain = Anti.drainHr(this).toFloat()
+        if (i != null) {
+            val w = Anti.chargeW(i)
+            tvChargeTitle.text = "Daya Cas \u2022 charger maks " + Calc.MAX_CHARGE_W + " W"
+            tvChargeState.text = if (i.charging) "Mengisi \u2022 " + Calc.n1(w) + " W" else "Tidak mengisi \u2022 0 W"
+            tvChargeSub.text = if (i.charging) Calc.n2(i.voltV.toDouble()) + " V \u00D7 " + Calc.n2(i.currentMa / 1000.0) + " A = " + Calc.n1(w) + " W (sisi baterai, dari sensor)" else "Colok charger untuk melihat daya cas realtime"
+        }
+        modeEst.text = "Sisa SOT " + sotTxt + " \u2022 " + Cfg.modeNames[mode] + (if (on) "" else " (mode OFF)") + " \u2022 drain " + dtxt
         modeSub.text = modeLabel()
         modeStatus.text = if (on) "ON \u2014 Hemat aktif" else "OFF \u2014 Hemat mati"
         if (modeSw.isChecked != on) { syncing = true; modeSw.isChecked = on; syncing = false }
@@ -1457,27 +1479,128 @@ class MainActivity : Activity() {
         sysInfo.text = "Penghemat Baterai sistem: " + (if (ModeManager.sysSaverOn(this)) "ON" else "OFF") +
             (if (ModeManager.hasSecure(this)) " \u2022 ikut tombol ini" else " \u2022 belum bisa diatur dari sini (butuh izin khusus, lihat README)")
         sDesc.visibility = View.VISIBLE
-        sDesc.text = "Dihitung dari sisa baterai $pct%, total boros " + Math.round(100f - limShare) + "%, dan mode " + Cfg.modeNames[mode] + "."
-        sUsed.text = Est.fmt(e.used); sRem.text = Est.fmt(e.rem); sTot.text = Est.fmt(e.total)
-        val up = if (e.total > 0) e.used * 100 / e.total else 0
+        sDesc.text = Anti.sotFormula(sot, pct)
+        sUsed.text = Calc.fmtMin(sot.usedMin); sRem.text = Calc.fmtMin(sot.remMin); sTot.text = Calc.fmtMin(sot.totalMin)
+        val up = if (sot.totalMin > 0) sot.usedMin * 100 / sot.totalMin else 0
+        val chk = sotCheck()
+        sTag.text = chk.first; sTag.setTextColor(if (chk.second) u.green else u.orange)
         sBar.progress = up; sMsg.text = "Layar menyala " + UsageStatsHelper.fmt(sotMs) + " \u2022 jendela: " +
-            (if (P.int(this, "sotWin", 1) == 1 && P.long(this, "fullAt", 0L) > 0L)
+            (if (Anti.window(this) == 1)
                 "sejak terakhir penuh (" + SimpleDateFormat("dd/MM HH:mm", Locale.US).format(java.util.Date(P.long(this, "fullAt", 0L))) + ")"
-            else "hari ini sejak 00:00") + "\nDihitung dari event layar menyala/mati, bukan jumlah per aplikasi."
+            else "hari ini sejak 00:00") + "\n" + chk.third
         netInfo.text = netText(); netTag.text = if (P.bool(this, "inet", true)) "Internet ON" else "Internet OFF"
         // health
         if (i == null || i.healthPct < 0) {
             hvBig.text = "-"; hvCalc.text = "Belum bisa dihitung"; hvCur.text = "Perlu baterai minimal 5% dan sensor CHARGE_COUNTER aktif."; hvBar.progress = 0; hvLost.text = ""
         } else {
+            val mah = Calc.healthMah(ChargingHelper.DESIGN_MAH, i.healthPct)
             hvBig.text = "" + i.healthPct + "%"
-            hvCalc.text = "(" + i.fullMah + " / " + ChargingHelper.DESIGN_MAH + ") \u00D7 100% = " + i.healthPct + "%"
-            hvCur.text = "Kapasitas Saat Ini: " + i.fullMah + " mAh"; hvBar.progress = i.healthPct
-            hvLost.text = "Kapasitas hilang: " + (ChargingHelper.DESIGN_MAH - i.fullMah).coerceAtLeast(0) + " mAh dari " + ChargingHelper.DESIGN_MAH + " mAh."
+            hvCalc.text = ChargingHelper.DESIGN_MAH + " mAh \u00D7 " + i.healthPct + "% = " + mah + " mAh"
+            hvCur.text = "Kesehatan: " + mah + " mAh / " + ChargingHelper.DESIGN_MAH + " mAh (" + i.healthPct + "%)\nKapasitas penuh terukur: " + i.fullMah + " mAh (CHARGE_COUNTER \u00F7 level)"
+            hvBar.progress = i.healthPct
+            hvLost.text = "Kapasitas hilang: " + (ChargingHelper.DESIGN_MAH - mah).coerceAtLeast(0) + " mAh dari " + ChargingHelper.DESIGN_MAH + " mAh."
         }
         tvCycle.text = if (i != null && i.cycle >= 0) "" + i.cycle + " siklus" else "tidak tersedia"
         tvVolt.text = if (i == null) "-" else String.format(Locale.US, "%.2f V", i.voltV)
         val cnt = P.int(this, "tCnt", 0)
         tvAvgT.text = if (cnt > 0) String.format(Locale.US, "%.1f\u00B0C", P.float(this, "tSum", 0f) / cnt) else "-"
         if (P.int(this, "calStep", 0) != shownStep) renderCal()
+        try { renderAnti() } catch (_: Exception) {}
+    }
+
+    /** Validasi SOT dengan UsageStatsManager: event layar vs jumlah foreground app vs totalTimeInForeground. */
+    private fun sotCheck(): Triple<String, Boolean, String> {
+        val u0 = lastUsage ?: return Triple("Belum Dicek", true, "")
+        val appSum = u0.apps.sumOf { it.ms }
+        val ref = if (Anti.window(this) == 0 && u0.aggFgMs > 0L) u0.aggFgMs else appSum
+        if (sotMs <= 0L || ref <= 0L) return Triple("Belum Dicek", true, "Validasi UsageStats: data belum tersedia.")
+        val d = Math.abs(sotMs - ref) * 100L / sotMs
+        val ok = d <= 15L
+        val txt = "Validasi UsageStats: layar (event) " + UsageStatsHelper.fmt(sotMs) + " \u2022 foreground app " + UsageStatsHelper.fmt(ref) + " \u2022 selisih " + d + "%" +
+            (if (ok) " \u2192 cocok." else " \u2192 selisih besar (layar di lockscreen/AOD atau app sistem tidak masuk daftar); SOT memakai event layar.")
+        return Triple(if (ok) "Valid \u2713" else "Selisih " + d + "%", ok, txt)
+    }
+
+    // ---------- Anti-Boros ----------
+    private fun buildAnti() {
+        val (c, tag) = ensure(content, "ANTI-BOROS", "Hemat Cerdas",
+            "Mode Auto memberi saran saat suhu \u2265 40\u00B0C atau drain > 10%/jam. Mode Manual: tombol hemat, panel internet, dan pengingat batas cas. Semua angka dari sensor dan rumus yang bisa dicek.")
+        aTag = tag; tag.text = "Normal"; tag.setTextColor(u.green)
+        aStatus = u.tv("", 13f, Color_WHITE, true); c.addView(aStatus)
+        aAdvBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }; c.addView(aAdvBox)
+        c.addView(u.tv("IDLE DRAIN SEMALAM", 11f, u.blue, true).apply { setPadding(0, u.dp(14), 0, u.dp(2)) })
+        aIdle = u.tv("", 13f, Color_WHITE); c.addView(aIdle)
+        c.addView(u.tv("APP TERINDIKASI BOROS", 11f, u.blue, true).apply { setPadding(0, u.dp(14), 0, u.dp(2)) })
+        aApps = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }; c.addView(aApps)
+        c.addView(u.tv("MANUAL", 11f, u.blue, true).apply { setPadding(0, u.dp(14), 0, 0) })
+        val b1 = u.btn("Hemat ON / OFF", false) {
+            try {
+                val v = !P.bool(this, "modeOn", false)
+                P.putBool(this, "modeOn", v); modeMsg.text = ModeManager.apply(this, v, P.int(this, "mode", 0)); renderModes(); refresh()
+            } catch (e: Exception) { toast("Gagal: " + e.javaClass.simpleName) }
+        }
+        val b2 = u.btn("Panel Internet", false) { open(Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY)) }
+        u.pair(c, b1, b2)
+        c.addView(u.tv("PENGINGAT BATAS CAS", 11f, u.blue, true).apply { setPadding(0, u.dp(14), 0, u.dp(4)) })
+        aLimRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }; c.addView(aLimRow)
+        val lims = intArrayOf(0, 80, 85, 90)
+        for (v in lims) {
+            val b = Button(this).apply {
+                text = if (v == 0) "Mati" else "" + v + "%"; isAllCaps = false; textSize = 12f; minHeight = 0; minimumHeight = 0; setPadding(0, 0, 0, 0)
+                setOnClickListener { P.putInt(this@MainActivity, "chgLimit", v); P.putBool(this@MainActivity, "chgNotified", false); renderLim() }
+            }
+            aLimRow.addView(b, LinearLayout.LayoutParams(0, u.dp(44), 1f).apply { leftMargin = u.dp(3); rightMargin = u.dp(3) })
+        }
+        renderLim()
+        u.fold(c, "Cara kerja Anti-Boros",
+            "\u2022 Drain/jam = (baterai awal \u2212 akhir) \u00F7 jam jendela. Contoh 100% ke 75% dalam 33,55 jam = 0,74%/jam.\n" +
+            "\u2022 App boros hanya jika latar \u2265 60 menit, latar \u2265 4\u00D7 layar, dan porsi baterainya \u2265 10%. Latar = waktu service foreground dari UsageStats; wakelock biasa tidak terlihat tanpa izin sistem. Porsi baterai adalah perkiraan pembagian, bukan pengukuran per app.\n" +
+            "\u2022 Idle semalam = penurunan % saat layar mati jam 22:00\u201308:00. Turun > 5% ditandai dugaan wakelock.\n" +
+            "\u2022 Batas cas hanya pengingat: aplikasi tidak bisa menghentikan pengisian tanpa izin sistem. Untuk membatasi app, tombolnya membuka pengaturan baterai app itu.\n" +
+            "\u2022 Tidak ada pembersih kill-all berkala, karena Android menyalakan lagi app-nya dan justru lebih boros.")
+    }
+
+    private fun renderLim() {
+        val cur = P.int(this, "chgLimit", 0)
+        val lims = intArrayOf(0, 80, 85, 90)
+        for (k in 0 until aLimRow.childCount) {
+            val b = aLimRow.getChildAt(k) as Button
+            val sel = lims[k] == cur
+            b.background = if (sel) u.rr(u.blue, 12) else u.rr(u.inC, 12, u.line)
+            b.setTextColor(if (sel) u.onAcc else Color_WHITE)
+        }
+    }
+
+    private fun renderAnti() {
+        val i = info
+        val why = Anti.adviceReasons(i, Anti.drainHr(this))
+        aTag.text = if (why.isEmpty()) "Normal" else "Perlu hemat"; aTag.setTextColor(if (why.isEmpty()) u.green else u.orange)
+        aStatus.text = if (why.isEmpty()) "Kondisi normal \u2022 tidak ada saran." else "Perlu hemat: " + why.joinToString("; ")
+        val sig = why.joinToString("|")
+        if (sig != advSig) {
+            advSig = sig
+            aAdvBox.removeAllViews()
+            if (why.isNotEmpty()) {
+                aAdvBox.addView(u.btn("Turunkan refresh rate (Tampilan)", false) { open(Intent(Settings.ACTION_DISPLAY_SETTINGS)) })
+                aAdvBox.addView(u.btn("Matikan pemindaian Wi-Fi & Bluetooth (Lokasi)", false) { open(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) })
+                aAdvBox.addView(u.btn("Seluler: pindah 5G ke 4G jika sinyal lemah", false) { open(Intent(Settings.ACTION_NETWORK_OPERATOR_SETTINGS)) })
+            }
+        }
+        aIdle.text = Anti.idleText(this)
+        val bad = boros.values.filter { it.flagged }.sortedByDescending { it.pct }.take(3)
+        val asig = bad.joinToString("|") { it.app.pkg + ":" + (it.app.bgMs / 60000L) + ":" + (it.app.ms / 60000L) }
+        if (asig != appSig) {
+            appSig = asig
+            aApps.removeAllViews()
+            if (bad.isEmpty()) aApps.addView(u.tv("Tidak ada. Penanda butuh data penurunan baterai (minimal 2%) dan app dengan latar \u2265 60 menit.", 12f, u.grey))
+            for (b in bad) {
+                aApps.addView(u.tv(b.app.label, 14f, Color_WHITE, true).apply { setPadding(0, u.dp(8), 0, 0) })
+                aApps.addView(u.tv("Layar " + UsageStatsHelper.fmt(b.app.ms) + " \u2022 Latar " + UsageStatsHelper.fmt(b.app.bgMs) + " \u2022 \u2248 " + Calc.n2(b.drainHr) + "%/jam", 12f, u.red))
+                aApps.addView(u.btn("Buka Pengaturan Baterai " + b.app.label, false) {
+                    toast("Pilih Baterai \u203A Dibatasi untuk " + b.app.label)
+                    open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + b.app.pkg)))
+                })
+            }
+        }
     }
 }

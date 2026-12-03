@@ -93,7 +93,7 @@ code{background:var(--in);padding:2px 6px;border-radius:8px;font-size:12px}
  <div class="top" style="align-items:flex-end"><div><span class="big" id="pct">89</span><span style="font-size:28px;font-weight:700">%</span> tersisa</div><div style="text-align:right;font-size:12px">Total boros terdeteksi<br><b style="font-size:24px" id="tb">100%</b></div></div>
  <div class="bar" style="height:24px;margin-top:12px;background:rgba(0,0,0,.25)"><i id="hb" style="background:#10131a;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff;white-space:nowrap"></i></div>
  <div class="t3"><div class="t">Suhu<b id="tt">38.4&deg;C</b></div><div class="t">Kesehatan<b>96% <span class="g" style="font-size:12px">Sehat</span></b></div><div class="t">Estimasi<b id="te"></b></div></div>
- <div class="bx"><div class="top"><div><b>120W FlashCharge</b><br><span class="m">Siap mengisi daya super cepat</span></div><span class="bd" id="cs">Tidak Ngecas</span></div>
+ <div class="bx"><div class="top"><div><b>Daya Cas</b><br><span class="m">Charger maks 80 W (simulasi)</span></div><span class="bd" id="cs">Tidak Ngecas</span></div>
   <label class="sw" style="padding:6px 0;background:none"><b>Status cas</b><input type="checkbox" id="chg"></label></div>
  <div class="bx"><div class="top"><b>Baterai (simulasi realtime)</b><b id="pv">89%</b></div><input type="range" id="ps" min="5" max="100" value="89">
   <div class="top" style="margin-top:8px"><b>Suhu perangkat</b><b id="tv">38.4&deg;C</b></div><input type="range" id="ts" min="25" max="45" step=".1" value="38.4"></div>
@@ -228,7 +228,7 @@ var S={pct:89,temp:38.4,mode:0,mman:true,mon:true,net:2,inet:true,lim:{},fl:"all
 var MODES=[["Hemat Normal",0,"Seimbang untuk aktivitas harian",["Kecerahan dibatasi 70%","Sinkronisasi tiap 1 jam"],"&#127811;"],["Hemat Ekstra",160,"Perpanjang pemakaian tanpa terasa lambat",["Kecerahan 50%","Sinkronisasi tiap 3 jam"],"&#9889;"],["Ultra Hemat",310,"Untuk darurat, hanya fungsi penting",["Kecerahan 30%","Data latar dimatikan"],"&#9790;"]];
 var NETS=[["Hemat",8,"Data latar dibatasi, baterai lebih awet",1.1],["Normal",25,"Seimbang untuk chat & browsing",1.02],["Cepat",65,"Streaming & unduhan lebih ngebut",1],["Turbo",120,"Kecepatan penuh, baterai lebih boros",.9]];
 var APPS=[["TikTok",28,"#ff4d6d","Layar Lama",42,38],["WhatsApp",19,"#2ed573","Notifikasi Berlebih",28,64],["Instagram",16,"#c35bff","Layar Lama",31,27],["YouTube",9,"#ff3b3b","Layar Lama",18,5],["Chrome",6,"#4a8cff","Background Aktif",12,9],["Facebook",5,"#2f6bff","Background Aktif",15,22],["Telegram",4,"#2aa3e0","Normal",6,31],["Shopee",3,"#ff7a2f","Normal",5,12],["Spotify",2,"#1db954","Normal",9,2],["Maps",2,"#34a853","Normal",4,1],["Gmail",1,"#ea4335","Normal",2,14],["Netflix",1,"#e50914","Normal",3,0],["X",1,"#555","Normal",2,6],["Gojek",.5,"#00aa13","Normal",1,3],["Tokopedia",.5,"#42b549","Normal",1,4],["Drive",.5,"#fbbc04","Normal",1,1],["Foto",.5,"#f06292","Normal",1,0],["Kalkulator",1,"#888","Normal",0,0]];
-var STEPS=[["Cas sampai 100% tanpa putus","Colok charger 120W, biarkan sampai 100%. Jangan cabut di tengah jalan.",48,"Jangan dipakai berat saat mengisi langkah ini."],["Pakai HP sampai 5% tanpa ngecas","Pakai seperti biasa sampai sisa 5%. Jangan colok charger sama sekali.",432,"Berhenti di 5% \u2014 jangan dipaksa sampai 0%."],["Diamkan 30 menit","Matikan layar, jangan dipakai & jangan dicas selama 30 menit penuh.",30,"Biarkan baterai istirahat agar sensor tenang."],["Cas lagi sampai 100% tanpa putus","Cas lagi sampai 100% tanpa dicabut. Setelah penuh, kalibrasi selesai.",52,"Setelah 100%, cabut charger dan pakai seperti biasa."]];
+var STEPS=[["Cas sampai 100% tanpa putus","Colok charger bawaan, biarkan sampai 100%. Jangan cabut di tengah jalan.",48,"Jangan dipakai berat saat mengisi langkah ini."],["Pakai HP sampai 5% tanpa ngecas","Pakai seperti biasa sampai sisa 5%. Jangan colok charger sama sekali.",432,"Berhenti di 5% \u2014 jangan dipaksa sampai 0%."],["Diamkan 30 menit","Matikan layar, jangan dipakai & jangan dicas selama 30 menit penuh.",30,"Biarkan baterai istirahat agar sensor tenang."],["Cas lagi sampai 100% tanpa putus","Cas lagi sampai 100% tanpa dicabut. Setelah penuh, kalibrasi selesai.",52,"Setelah 100%, cabut charger dan pakai seperti biasa."]];
 var AREAS=["Scan","Bersihkan","Hemat","Internet","Realtime","Ketik","Baterai"];
 var TGT="jholy hemat baterai iqoo z9 cepat awet";
 function fmt(m){return Math.floor(m/60)+" jam "+(m%60)+" menit"}
@@ -242,7 +242,7 @@ function render(){var c=calc();
  $("hb").style.width=S.pct+"%";$("hb").textContent="Sisa "+S.pct+"% \u2022 "+fmt(c.rem);
  $("te").textContent=fmt(c.rem);$("tb").textContent=Math.round(c.boros)+"%";
  var hot=S.temp>=37;$("hotx").textContent=hot?"Panas":"Normal";$("hot").style.color=hot?"#ff5a5a":"#2fd27f";
- $("cs").textContent=$("chg").checked?"Mengisi 120W":"Tidak Ngecas";
+ $("cs").textContent=$("chg").checked?"Mengisi (simulasi)":"Tidak Ngecas";
  $("mest").innerHTML="Estimasi sekarang <b>"+fmt(c.rem)+"</b> dengan "+MODES[S.mode][0]+(S.mon?".":" (mode OFF).");
  $("sdesc").textContent="Dihitung dari sisa baterai "+S.pct+"%, total boros "+Math.round(c.boros)+"%, dan mode "+MODES[S.mode][0]+".";
  $("su").textContent=fmt(c.used);$("sr").textContent=fmt(c.rem);$("sto").textContent=fmt(c.tot);

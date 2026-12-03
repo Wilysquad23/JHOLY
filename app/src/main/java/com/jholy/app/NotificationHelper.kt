@@ -28,34 +28,28 @@ object NotificationHelper {
     private val BLOCKS = arrayOf("\u2581", "\u2582", "\u2583", "\u2584", "\u2585", "\u2586", "\u2587", "\u2588")
 
     fun title(i: BatteryInfo?): String =
-        if (i == null) "jholy2" else "jholy2 • " + i.percent + "%" +
-            (if (i.charging) " ⚡ " + String.format(Locale.US, "%.1f W", i.watt) else "")
+        if (i == null) "jholy2" else "jholy2 \u2022 " + i.percent + "%" +
+            (if (i.charging) " \u26A1 " + Calc.n1(Anti.chargeW(i)) + " W" else "")
 
+    /** Suhu dengan tingkat (Normal < 40, Panas >= 40, Warning >= 43). */
     fun line1(i: BatteryInfo?): String =
-        if (i == null) "Memuat..." else String.format(Locale.US, "%.1f°C • %.2f V", i.tempC, i.voltV) +
-            (if (i.cycle >= 0) " • " + i.cycle + " siklus" else "")
+        if (i == null) "Memuat..." else Calc.n1(i.tempC.toDouble()) + "\u00B0C (" + Calc.tempLabel(i.tempC) + ") \u2022 " +
+            Calc.n2(i.voltV.toDouble()) + " V" + (if (i.cycle >= 0) " \u2022 " + i.cycle + " siklus" else "")
 
-    /** Sisa waktu dibulatkan ke kelipatan 5 menit, contoh 12j30. */
-    fun fmt5(h: Float): String {
-        if (h < 0f) return "-"
-        val m = Math.round(h * 60f / 5f) * 5
-        return "" + (m / 60) + "j" + (m % 60).toString().padStart(2, '0')
-    }
-
-    fun line2(i: BatteryInfo?): String = when {
+    /** Watt asli dari sensor (0 W saat tidak mengisi) dan drain per jam dari rumus Anti-Boros. */
+    fun line2(c: Context, i: BatteryInfo?): String = when {
         i == null -> ""
-        i.charging -> "Mengisi " + String.format(Locale.US, "%.1f W (%.2f V × %d mA)", i.watt, i.voltV, i.currentMa)
-        i.remainingHours >= 0f -> "Sisa ±" + fmt5(i.remainingHours) + " (dari arus saat ini)"
-        else -> "Tidak mengisi"
+        i.charging -> "Mengisi " + Calc.n1(Anti.chargeW(i)) + " W (" + Calc.n2(i.voltV.toDouble()) + " V \u00D7 " + i.currentMa + " mA) \u2022 Drain " + Anti.drainText(c)
+        else -> "0 W \u2022 Drain " + Anti.drainText(c)
     }
 
     fun line3(c: Context, i: BatteryInfo?): String {
         val on = P.bool(c, "modeOn", false)
-        val h = if (i != null && i.healthPct >= 0) i.healthPct.toString() + "%" else "-"
-        return "Health " + h + " • Mode hemat: " + (if (on) Cfg.modeNames[P.int(c, "mode", 0).coerceIn(0, 2)] else "OFF")
+        val h = if (i != null && i.healthPct >= 0) Calc.healthMah(ChargingHelper.DESIGN_MAH, i.healthPct).toString() + "/" + ChargingHelper.DESIGN_MAH + " mAh (" + i.healthPct + "%)" else "-"
+        return "Health " + h + " \u2022 Mode hemat: " + (if (on) Cfg.modeNames[P.int(c, "mode", 0).coerceIn(0, 2)] else "OFF")
     }
 
-    fun signature(c: Context, i: BatteryInfo?): String = title(i) + "|" + line1(i) + "|" + line2(i) + "|" + line3(c, i)
+    fun signature(c: Context, i: BatteryInfo?): String = title(i) + "|" + line1(i) + "|" + line2(c, i) + "|" + line3(c, i)
 
     private fun ensureChannel(ctx: Context) {
         if (chOk) return
@@ -91,12 +85,24 @@ object NotificationHelper {
         return b
     }
 
+    private const val ALERT_CH = "jholy2_alert"
+
+    /** Pengingat sesekali (batas cas). Terpisah dari notifikasi pemantau. */
+    fun alert(ctx: Context, title: String, text: String) {
+        val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.createNotificationChannel(NotificationChannel(ALERT_CH, "Pengingat batas cas", NotificationManager.IMPORTANCE_DEFAULT))
+        val open = PendingIntent.getActivity(ctx, 5, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        nm.notify(1002, Notification.Builder(ctx, ALERT_CH).setSmallIcon(R.drawable.ic_stat_battery)
+            .setContentTitle(title).setContentText(text).setStyle(Notification.BigTextStyle().bigText(text))
+            .setContentIntent(open).setAutoCancel(true).build())
+    }
+
     /** Notifikasi diam. Anti kelap-kelip: tanpa suara, getar, dan lampu. */
     fun build(ctx: Context, info: BatteryInfo?): Notification {
         val b = builder(ctx)
             .setContentTitle(title(info))
-            .setContentText(line2(info))
-            .setStyle(Notification.BigTextStyle().bigText(line1(info) + "\n" + line2(info) + "\n" + line3(ctx, info)))
+            .setContentText(line2(ctx, info))
+            .setStyle(Notification.BigTextStyle().bigText(line1(info) + "\n" + line2(ctx, info) + "\n" + line3(ctx, info)))
             .setSound(null)
             .setVibrate(null)
             .setLights(0, 0, 0)
@@ -115,11 +121,12 @@ object NotificationHelper {
             rv.setTextColor(EQ_IDS[k], BAND_COLORS[k % BAND_COLORS.size])
         }
         val word = if (step % 2 == 0) "DUG!" else "jeduk"
-        val sisa = if (info != null && !info.charging && info.remainingHours >= 0f) " \u2022 \u00B1" + fmt5(info.remainingHours) else ""
+        val dr = Anti.drainHr(ctx)
+        val sisa = if (info != null && dr >= 0.0) " \u2022 " + Calc.n2(dr) + "%/jam" else ""
         rv.setTextViewText(R.id.jTitle, BEAT_EMOJI[step % BEAT_EMOJI.size] + " " + word + " " + title(info) + sisa)
         val b = builder(ctx)
             .setContentTitle(title(info))
-            .setContentText(line2(info))
+            .setContentText(line2(ctx, info))
             .setStyle(Notification.DecoratedCustomViewStyle())
             .setCustomContentView(rv)
             .setColor(col)

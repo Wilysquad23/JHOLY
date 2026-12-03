@@ -46,7 +46,7 @@ object Crash {
 }
 
 object Cfg {
-    const val VERSION = "3.9.0"
+    const val VERSION = "3.9.1"
     const val BASE_SOT = 322
     val modeNames = arrayOf("Hemat Normal", "Hemat Ekstra", "Ultra Hemat")
     val modeBonus = intArrayOf(0, 160, 310)
@@ -222,7 +222,8 @@ object Tracker {
         }
         Calib.update(c, i.percent, i.charging)
         Samples.record(c, i)
-        if (i.percent >= 100) P.putLong(c, "fullAt", System.currentTimeMillis())
+        try { Anti.feed(c, i) } catch (e: Exception) { Crash.record(c, e) }
+        if (i.percent >= 100 && System.currentTimeMillis() - P.long(c, "fullAt", 0L) > 60_000L) P.putLong(c, "fullAt", System.currentTimeMillis())
         if (P.bool(c, "modeOn", false) && P.bool(c, "auto", false)) {
             val d = if (i.percent <= 20) 2 else if (i.percent <= 50) 1 else 0
             if (d != P.int(c, "mode", 0)) { P.putInt(c, "mode", d); ModeManager.apply(c, true, d) }
@@ -253,7 +254,11 @@ object SelfTest {
         val s = r.nextInt(0, 6)
         val n = Calib.next(s, r.nextInt(0, 101), r.nextBoolean(), r.nextLong(0, 100))
         val hp = Health.pct(Health.full(r.nextInt(0, 7000), r.nextInt(0, 101)), 6000)
-        ok[7] = (n == s || n == s + 1) && hp in -1..100
+        ok[7] = (n == s || n == s + 1) && hp in -1..100 &&
+            Calc.n2(Calc.drainPerHour(100.0, 75.0, 33.55)) == "0,74" &&
+            Calc.n2(Calc.drainPerSotHour(25.0, 12.67)) == "1,97" &&
+            Calc.healthMah(6000, 79) == 4740 && Calc.watt(4.0, 2.0) == 8.0 &&
+            Calc.tempLevel(39.9f) == 0 && Calc.tempLevel(40f) == 1 && Calc.tempLevel(43f) == 2
         return ok
     }
 }

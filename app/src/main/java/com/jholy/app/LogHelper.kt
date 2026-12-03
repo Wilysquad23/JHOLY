@@ -77,12 +77,56 @@ object LogHelper {
             sb.append("Aplikasi teratas hari ini:\n")
             ud.apps.take(10).forEach { sb.append("  - ").append(it.label).append(" (").append(it.pkg).append("): ").append(UsageStatsHelper.fmt(it.ms)).append("\n") }
         } catch (e: Exception) { sb.append("SOT: gagal baca ").append(e.message).append("\n") }
+        try { sb.append("\n-- Anti-Boros (angka bisa dicek ulang) --\n").append(antiText(c)) } catch (e: Exception) { sb.append("Anti-Boros: gagal ").append(e.message).append("\n") }
         try { sb.append("\n-- Efek suara sistem --\nPaket vivo audiofx: ").append(VivoFx.installed(c)).append("\n").append(VivoFx.effectsDump()) } catch (_: Exception) {}
         try { sb.append("\n-- Diagnosis otomatis (Dokter HP) --\n").append(Doctor.run(c).text()) } catch (e: Exception) { sb.append("Dokter gagal: ").append(e.message).append("\n") }
         sb.append("\n-- Peristiwa service (terbaru di bawah) --\n")
         sb.append(P.str(c, "dbg", "(kosong)")).append("\n")
         sb.append("-- Error terakhir --\n")
         sb.append(P.str(c, "lastErr", "(tidak ada)")).append("\n")
+        return sb.toString()
+    }
+
+
+    /** Semua angka Anti-Boros beserta rumusnya, supaya bisa dicocokkan dengan hitungan tangan. */
+    fun antiText(c: Context): String {
+        val sb = StringBuilder()
+        val i = ChargingHelper.read(c)
+        val win = Anti.window(c)
+        val from = Anti.windowStart(c, win)
+        val hrs = Anti.windowHours(c, win)
+        val used = Anti.usedPct(c, win)
+        sb.append("Jendela: ").append(if (win == 1) "sejak terakhir penuh" else "hari ini").append(" mulai ")
+            .append(SimpleDateFormat("dd/MM HH:mm", Locale.US).format(Date(from))).append(" (").append(Calc.n2(hrs)).append(" jam)\n")
+        sb.append("Baterai terpakai: ").append(Calc.n1(used)).append("% (akumulasi penurunan, tanpa saat mengisi) | layar nyala ")
+            .append(Calc.n1(P.float(c, if (win == 1) "disFullOn" else "disDayOn", 0f).toDouble())).append("% | layar mati ")
+            .append(Calc.n1(P.float(c, if (win == 1) "disFullOff" else "disDayOff", 0f).toDouble())).append("%\n")
+        sb.append("Drain per jam = ").append(Calc.n1(used)).append(" / ").append(Calc.n2(hrs)).append(" = ").append(Anti.drainText(c)).append("\n")
+        val ud = UsageStatsHelper.read(c, from)
+        if (i != null) {
+            val s = Anti.sot(c, i.percent, ud.screenMs, 0)
+            sb.append("SOT: terpakai ").append(Calc.fmtMin(s.usedMin)).append(" | ")
+            if (s.measured) sb.append("drain SOT = ").append(Calc.n1(s.usedPct)).append(" / ").append(Calc.n2(s.sotHours)).append(" = ").append(Calc.n2(s.drainSot))
+                .append("%/jam SOT | sisa SOT = ").append(i.percent).append(" / ").append(Calc.n2(s.drainSot)).append(" = ").append(Calc.fmtMin(s.remMin))
+                .append(" | total ").append(Calc.fmtMin(s.totalMin)).append("\n")
+            else sb.append("belum cukup data untuk drain SOT\n")
+        }
+        sb.append("Validasi SOT: layar menyala (event layar) ").append(UsageStatsHelper.fmt(ud.screenMs))
+            .append(" | jumlah foreground app (event) ").append(UsageStatsHelper.fmt(ud.apps.sumOf { it.ms }))
+            .append(" | totalTimeInForeground (UsageStats) ").append(UsageStatsHelper.fmt(ud.aggFgMs)).append("\n")
+        if (i != null) {
+            sb.append("Kesehatan: ").append(ChargingHelper.DESIGN_MAH).append(" mAh x ").append(i.healthPct).append("% = ")
+                .append(Calc.healthMah(ChargingHelper.DESIGN_MAH, i.healthPct)).append(" mAh (kapasitas penuh terukur ").append(i.fullMah).append(" mAh)\n")
+            sb.append("Daya cas: ").append(Calc.n2(i.voltV.toDouble())).append(" V x ").append(i.currentMa).append(" mA = ")
+                .append(Calc.n1(Anti.chargeW(i))).append(" W (charging=").append(i.charging).append(", batas charger ").append(Calc.MAX_CHARGE_W).append(" W)\n")
+            sb.append("Suhu: ").append(Calc.n1(i.tempC.toDouble())).append("\u00B0C = ").append(Calc.tempLabel(i.tempC)).append(" (Panas \u2265 40, Warning \u2265 43)\n")
+        }
+        sb.append("Idle semalam: ").append(Anti.idleText(c)).append("\n")
+        val bad = Anti.apps(c, ud.apps, win).filter { it.flagged }
+        sb.append("App terindikasi boros: ").append(if (bad.isEmpty()) "tidak ada" else "").append("\n")
+        bad.forEach { sb.append("  - ").append(it.app.label).append(": layar ").append(UsageStatsHelper.fmt(it.app.ms)).append(", latar ")
+            .append(UsageStatsHelper.fmt(it.app.bgMs)).append(", perkiraan ").append(Calc.n2(it.drainHr)).append("%/jam\n") }
+        sb.append("Pengingat batas cas: ").append(P.int(c, "chgLimit", 0).let { if (it == 0) "mati" else "" + it + "%" }).append("\n")
         return sb.toString()
     }
 
@@ -113,8 +157,19 @@ object LogHelper {
     }
 
     /** Simpan ke Download/JHOLY_LOGS/ (tanpa izin tambahan, lewat MediaStore). */
-    fun saveDownload(c: Context, text: String): String {
-        val name = fileName()
+    fun saveDownload(c: Context, text: String): String = insertDownload(c, fileName(), text)
+
+    /** Simpan dengan nama tetap; kalau sudah ada, tidak membuat salinan ganda. */
+    fun saveDownloadNamed(c: Context, name: String, text: String): String {
+        val exists = try {
+            c.contentResolver.query(MediaStore.Downloads.EXTERNAL_CONTENT_URI, arrayOf(MediaStore.MediaColumns._ID),
+                MediaStore.MediaColumns.DISPLAY_NAME + "=? AND " + MediaStore.MediaColumns.RELATIVE_PATH + " LIKE ?",
+                arrayOf(name, Environment.DIRECTORY_DOWNLOADS + "/JHOLY_LOGS%"), null)?.use { it.count > 0 } ?: false
+        } catch (_: Exception) { false }
+        return if (exists) "Download/JHOLY_LOGS/" + name else insertDownload(c, name, text)
+    }
+
+    private fun insertDownload(c: Context, name: String, text: String): String {
         val v = ContentValues()
         v.put(MediaStore.MediaColumns.DISPLAY_NAME, name)
         v.put(MediaStore.MediaColumns.MIME_TYPE, "text/plain")

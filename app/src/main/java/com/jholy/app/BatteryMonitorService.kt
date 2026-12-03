@@ -63,7 +63,7 @@ class BatteryMonitorService : Service() {
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context?, i: Intent?) {
-            try { Tracker.onBattery(this@BatteryMonitorService) } catch (e: Exception) { Crash.record(this@BatteryMonitorService, e) }
+            try { Anti.onTick(this@BatteryMonitorService, Tracker.onBattery(this@BatteryMonitorService)) } catch (e: Exception) { Crash.record(this@BatteryMonitorService, e) }
             sleepTick()
             update(false)
         }
@@ -77,16 +77,7 @@ class BatteryMonitorService : Service() {
 
     private fun jedukOn(): Boolean = P.bool(this, "jeduk", true)
 
-    /** Sisa waktu diperhalus: 80/20 normal, 95/5 saat musik, supaya angka tidak loncat-loncat. */
-    private fun readInfo(music: Boolean): BatteryInfo? {
-        val i = ChargingHelper.read(this) ?: return null
-        if (i.remainingHours < 0f) { P.putFloat(this, "smH", -1f); return i }
-        val old = P.float(this, "smH", -1f)
-        val a = if (music) 0.05f else 0.2f
-        val v = if (old < 0f) i.remainingHours else old * (1f - a) + i.remainingHours * a
-        P.putFloat(this, "smH", v)
-        return i.copy(remainingHours = v)
-    }
+    private fun readInfo(music: Boolean): BatteryInfo? = ChargingHelper.read(this)
 
     private fun sleepTick() {
         val was = SleepGuard.active(this)

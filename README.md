@@ -126,3 +126,15 @@ Atur baterai jholy2 ke **Tanpa batasan**, izinkan **Mulai otomatis**, kunci apli
 - Sesi EQ lama dilepas otomatis: maksimal 2 sesi terbaru per aplikasi pemutar.
 - DeepField: kartu disederhanakan menjadi jalan pintas + tile Quick Settings "DeepField". Eksperimen rekam/bandingkan dipindah ke bagian Lanjutan, dan pengaturan layar/sentuhan tidak lagi muncul sebagai perubahan.
 - Tampilan lebih rapi: keterangan panjang di tiap kartu kini lipat (ketuk ikon ⓘ di pojok kartu), penjelasan pita EQ dan "Cara kerja & batasan" jadi bagian lipat, kartu DeepField tertutup secara awal.
+
+## v3.9.1 - Anti-Boros (angka bisa dicek ulang)
+Enam bug v3.9.0 yang diperbaiki:
+1. **"Total boros 70%" dihapus.** Diganti Drain per jam = (baterai awal % − akhir %) ÷ jam jendela, dengan satuan %/jam. Cek: 100% → 75% dalam 33,55 jam = 0,74%/jam (dipotong, bukan 70%).
+2. **Estimasi ganda jadi satu angka.** Sisa SOT = sisa baterai % ÷ drain per jam SOT; angka yang sama tampil di kartu utama, kartu SOT, tab Hemat, dan log. Terpakai + Sisa SOT = Total.
+3. **Charging 120 W dihapus.** Watt = Volt × Ampere dari sensor (EXTRA_VOLTAGE × CURRENT_NOW); saat tidak mengisi tampil 0 W. Charger maksimal iQOO Z9 (80 W) hanya keterangan.
+4. **Ambang suhu diperbaiki.** Normal < 40°C, Panas ≥ 40°C, Warning ≥ 43°C (37,3°C = Normal).
+5. **Kesehatan tampil dalam mAh + rumusnya.** Kapasitas desain 6000 mAh × kesehatan % (6000 × 79% = 4740 mAh), tampil "4740 mAh / 6000 mAh (79%)".
+6. **SOT divalidasi UsageStatsManager.** Event layar dibandingkan dengan jumlah foreground app dan queryAndAggregateUsageStats; selisih > 15% ditandai.
+
+Fitur baru: detektor app boros (latar ≥ 60 menit, ≥ 4× layar, porsi baterai ≥ 10%; tampil nama, layar, latar, drain/jam), idle drain semalam (turun > 5% = dugaan wakelock), kartu "Hemat Cerdas" (saran refresh rate, pemindaian Wi-Fi/Bluetooth, 5G→4G saat suhu ≥ 40°C atau drain > 10%/jam), pengingat batas cas 80/85/90%, notifikasi dengan Watt asli + suhu + drain/jam (hanya diperbarui saat isinya berubah), log harian otomatis di Download/JHOLY_LOGS. Tidak ada pembersih kill-all berkala.
+Batas jujur: Android tidak memberi waktu latar per app selain service foreground, dan jholy2 tidak bisa menghentikan pengisian atau memaksa-berhenti app tanpa izin sistem (tombolnya membuka pengaturan baterai app itu).

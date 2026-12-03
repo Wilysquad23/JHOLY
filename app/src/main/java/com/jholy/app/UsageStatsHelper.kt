@@ -9,8 +9,10 @@ import android.content.pm.PackageManager
 import android.os.Process
 import java.util.Calendar
 
-data class AppUse(val pkg: String, val label: String, val ms: Long)
-class Usage(val apps: List<AppUse>, val screenMs: Long)
+/** ms = waktu foreground (layar menyala); bgMs = waktu service foreground / latar (dari UsageStats). */
+data class AppUse(val pkg: String, val label: String, val ms: Long, val bgMs: Long = 0L)
+/** aggFgMs = jumlah totalTimeInForeground semua app dari queryAndAggregateUsageStats (pembanding independen untuk SOT). */
+class Usage(val apps: List<AppUse>, val screenMs: Long, val aggFgMs: Long = 0L)
 
 object UsageStatsHelper {
     fun hasPermission(ctx: Context): Boolean {
@@ -89,16 +91,46 @@ object UsageStatsHelper {
             for (v in total.values) sum += v
             val scale = if (screenTotal > 0L && sum > screenTotal) screenTotal.toDouble() / sum.toDouble() else 1.0
             val pm = ctx.packageManager
+            val agg = aggregate(usm, from, now)
             val out = ArrayList<AppUse>()
+            val seen = HashSet<String>()
             for ((pkg, ms0) in total) {
                 val ms = (ms0 * scale).toLong()
-                if (ms <= 0L || pkg == ctx.packageName) continue
+                val bg = agg.second[pkg] ?: 0L
+                if ((ms <= 0L && bg < 10L * 60_000L) || pkg == ctx.packageName) continue
                 if (pm.getLaunchIntentForPackage(pkg) == null) continue
                 val label = try { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() } catch (e2: Exception) { pkg }
-                out.add(AppUse(pkg, label, ms))
+                out.add(AppUse(pkg, label, ms, bg)); seen.add(pkg)
             }
-            Usage(out.sortedByDescending { it.ms }, screenTotal)
+            // app yang hanya jalan di latar (mis. pemutar musik, layar mati) tetap perlu terlihat
+            for ((pkg, bg) in agg.second) {
+                if (seen.contains(pkg) || bg < 10L * 60_000L || pkg == ctx.packageName) continue
+                if (pm.getLaunchIntentForPackage(pkg) == null) continue
+                val label = try { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() } catch (e2: Exception) { pkg }
+                out.add(AppUse(pkg, label, 0L, bg))
+            }
+            Usage(out.sortedByDescending { it.ms }, screenTotal.coerceAtMost((now - from).coerceAtLeast(0L)), agg.first)
         } catch (e: Exception) { Usage(emptyList(), 0L) }
+    }
+
+    /**
+     * Pembanding independen: queryAndAggregateUsageStats. Mengembalikan (jumlah totalTimeInForeground, peta paket -> waktu latar).
+     * Waktu latar = totalTimeForegroundServiceUsed (API 29+, dipanggil lewat refleksi supaya aman kalau tidak ada).
+     * Catatan: Android tidak memberi waktu "background" per app selain service foreground; wakelock/job biasa tidak terlihat tanpa izin BATTERY_STATS.
+     */
+    private fun aggregate(usm: UsageStatsManager, from: Long, now: Long): Pair<Long, Map<String, Long>> {
+        return try {
+            val m = usm.queryAndAggregateUsageStats(from, now) ?: return Pair(0L, emptyMap())
+            val getBg = try { android.app.usage.UsageStats::class.java.getMethod("getTotalTimeForegroundServiceUsed") } catch (_: Exception) { null }
+            var fg = 0L
+            val bg = HashMap<String, Long>()
+            for ((pkg, st) in m) {
+                fg += st.totalTimeInForeground
+                val b = try { (getBg?.invoke(st) as? Long) ?: 0L } catch (_: Exception) { 0L }
+                if (b > 0L) bg[pkg] = b
+            }
+            Pair(fg, bg)
+        } catch (_: Exception) { Pair(0L, emptyMap()) }
     }
 
     fun allOld(ctx: Context): List<AppUse> {
