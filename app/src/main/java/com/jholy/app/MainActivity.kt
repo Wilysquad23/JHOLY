@@ -1,4 +1,6 @@
-package com.jholy.app
+cd /workspaces/JHOLY
+mv -f MainActivity.kt app/src/main/java/com/jholy/app/MainActivity.kt
+grep -n "hvCalc.text" app/src/main/java/com/jholy/app/MainActivity.ktpackage com.jholy.app
 
 import android.Manifest
 import android.app.Activity
@@ -1495,7 +1497,7 @@ class MainActivity : Activity() {
         } else {
             val mah = Calc.healthMah(ChargingHelper.DESIGN_MAH, i.healthPct)
             hvBig.text = "" + i.healthPct + "%"
-            hvCalc.text = ChargingHelper.DESIGN_MAH + " mAh \u00D7 " + i.healthPct + "% = " + mah + " mAh"
+            hvCalc.text = "" + ChargingHelper.DESIGN_MAH + " mAh \u00D7 " + i.healthPct + "% = " + mah + " mAh"
             hvCur.text = "Kesehatan: " + mah + " mAh / " + ChargingHelper.DESIGN_MAH + " mAh (" + i.healthPct + "%)\nKapasitas penuh terukur: " + i.fullMah + " mAh (CHARGE_COUNTER \u00F7 level)"
             hvBar.progress = i.healthPct
             hvLost.text = "Kapasitas hilang: " + (ChargingHelper.DESIGN_MAH - mah).coerceAtLeast(0) + " mAh dari " + ChargingHelper.DESIGN_MAH + " mAh."
