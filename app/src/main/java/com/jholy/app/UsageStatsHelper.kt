@@ -120,16 +120,22 @@ object UsageStatsHelper {
      */
     private fun aggregate(usm: UsageStatsManager, from: Long, now: Long): Pair<Long, Map<String, Long>> {
         return try {
-            val m = usm.queryAndAggregateUsageStats(from, now) ?: return Pair(0L, emptyMap())
+            val list = usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, from - 24L * 3600000L, now) ?: return Pair(0L, emptyMap())
             val getBg = try { android.app.usage.UsageStats::class.java.getMethod("getTotalTimeForegroundServiceUsed") } catch (_: Exception) { null }
             var fg = 0L
-            val bg = HashMap<String, Long>()
-            for ((pkg, st) in m) {
-                fg += st.totalTimeInForeground
+            val bg = HashMap<String, Double>()
+            for (st in list) {
+                val bs = st.firstTimeStamp; val be = Math.min(st.lastTimeStamp.coerceAtLeast(bs), now)
+                val span = (be - bs).coerceAtLeast(1L)
+                val ov = (Math.min(be, now) - Math.max(bs, from)).coerceAtLeast(0L)
+                if (ov <= 0L) continue
+                val frac = (ov.toDouble() / span.toDouble()).coerceIn(0.0, 1.0)
+                // pembanding SOT hanya memakai bucket harian yang seluruhnya ada di dalam jendela (tidak bocor dari hari lain)
+                if (bs >= from - 60_000L) fg += st.totalTimeInForeground
                 val b = try { (getBg?.invoke(st) as? Long) ?: 0L } catch (_: Exception) { 0L }
-                if (b > 0L) bg[pkg] = b
+                if (b > 0L) bg[st.packageName] = (bg[st.packageName] ?: 0.0) + b * frac
             }
-            Pair(fg, bg)
+            Pair(fg, bg.mapValues { it.value.toLong() })
         } catch (_: Exception) { Pair(0L, emptyMap()) }
     }
 

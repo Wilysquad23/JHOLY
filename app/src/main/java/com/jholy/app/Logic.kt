@@ -46,11 +46,13 @@ object Crash {
 }
 
 object Cfg {
-    const val VERSION = "3.9.1"
+    const val VERSION = "3.9.2"
     const val BASE_SOT = 322
     val modeNames = arrayOf("Hemat Normal", "Hemat Ekstra", "Ultra Hemat")
     val modeBonus = intArrayOf(0, 160, 310)
     val modeBright = intArrayOf(70, 50, 30)
+    /** Batas waktu layar mati saat Mode Hemat aktif (ms): Normal 60 dtk, Ekstra 30 dtk, Ultra 15 dtk. */
+    val modeTimeout = intArrayOf(60000, 30000, 15000)
     val modeDesc = arrayOf("Seimbang untuk aktivitas harian", "Perpanjang pemakaian tanpa terasa lambat", "Untuk darurat, hanya fungsi penting")
     val modeDetail = arrayOf("Kecerahan dibatasi 70%", "Kecerahan dibatasi 50%", "Kecerahan dibatasi 30%")
     val netNames = arrayOf("Hemat", "Normal", "Cepat", "Turbo")
@@ -185,6 +187,22 @@ object ModeManager {
 
     fun apply(c: Context, on: Boolean, mode: Int): String = applyBright(c, on, mode) + sysSaver(c, on)
 
+    private fun capTimeout(c: Context, cr: android.content.ContentResolver, mode: Int) {
+        val cap = Cfg.modeTimeout[mode.coerceIn(0, 2)]
+        val cur = Settings.System.getInt(cr, Settings.System.SCREEN_OFF_TIMEOUT, 60000)
+        if (P.int(c, "prevTimeout", -1) < 0 && cur != P.int(c, "hemTimeout", -2)) P.putInt(c, "prevTimeout", cur)
+        if (cur > cap) { Settings.System.putInt(cr, Settings.System.SCREEN_OFF_TIMEOUT, cap); P.putInt(c, "hemTimeout", cap) }
+        else P.putInt(c, "hemTimeout", cur)
+    }
+
+    /** Mengembalikan waktu layar mati semula, tetapi hanya kalau pengguna belum mengubahnya sendiri selama Mode Hemat. */
+    private fun restoreTimeout(c: Context, cr: android.content.ContentResolver) {
+        val prev = P.int(c, "prevTimeout", -1)
+        if (prev >= 0 && Settings.System.getInt(cr, Settings.System.SCREEN_OFF_TIMEOUT, prev) == P.int(c, "hemTimeout", -2))
+            Settings.System.putInt(cr, Settings.System.SCREEN_OFF_TIMEOUT, prev)
+        P.putInt(c, "prevTimeout", -1); P.putInt(c, "hemTimeout", -2)
+    }
+
     private fun applyBright(c: Context, on: Boolean, mode: Int): String {
         if (!canWrite(c)) return "Izin ubah pengaturan sistem belum aktif"
         val cr = c.contentResolver
@@ -195,11 +213,13 @@ object ModeManager {
                 val cap = 255 * Cfg.modeBright[mode.coerceIn(0, 2)] / 100
                 val v = minOf(P.int(c, "prevBright", 128), cap).coerceAtLeast(10)
                 Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS, v)
+                capTimeout(c, cr, mode)
                 val auto = Settings.System.getInt(cr, Settings.System.SCREEN_BRIGHTNESS_MODE, 0) == Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC
-                "Aktif \u2022 " + Cfg.modeDetail[mode.coerceIn(0, 2)] + (if (auto) " (matikan kecerahan otomatis agar berlaku)" else "")
+                "Aktif \u2022 " + Cfg.modeDetail[mode.coerceIn(0, 2)] + " \u2022 layar mati maks " + (Cfg.modeTimeout[mode.coerceIn(0, 2)] / 1000) + " dtk" + (if (auto) " (matikan kecerahan otomatis agar berlaku)" else "")
             } else {
                 val prev = P.int(c, "prevBright", -1)
                 if (prev >= 0) { Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS, prev); P.putInt(c, "prevBright", -1) }
+                restoreTimeout(c, cr)
                 "Mode hemat mati \u2022 kecerahan dikembalikan"
             }
         } catch (e: Exception) { "Gagal: " + e.message }

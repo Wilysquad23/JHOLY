@@ -548,6 +548,7 @@ class MainActivity : Activity() {
     }
 
     private fun renderModes() {
+        applyKeep()
         val on = P.bool(this, "modeOn", false); val auto = P.bool(this, "auto", false); val cur = P.int(this, "mode", 0)
         modeTag.text = if (auto) "Otomatis" else "Manual"
         modeSub.text = modeLabel()
@@ -596,6 +597,18 @@ class MainActivity : Activity() {
 
     private var sleepRender: () -> Unit = {}
     private var screenRender: () -> Unit = {}
+    private var keepNote: TextView? = null
+
+    /** Layar tetap menyala hanya berlaku di luar Mode Hemat; saat Mode Hemat aktif, penahan layar selalu dilepas. */
+    private fun applyKeep() {
+        val f = android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+        val want = P.bool(this, "keepOn", false); val hemat = P.bool(this, "modeOn", false)
+        if (want && !hemat) window.addFlags(f) else window.clearFlags(f)
+        keepNote?.let {
+            if (want && hemat) { it.text = "Mode Hemat aktif: layar tetap menyala dimatikan sementara dan layar akan mati sesuai batas Mode Hemat."; it.visibility = View.VISIBLE }
+            else it.visibility = View.GONE
+        }
+    }
 
     private fun buildScreen() {
         val c = u.section(content, "LAYAR", "Layar Mati Otomatis", "my2", null, "", false)
@@ -636,11 +649,12 @@ class MainActivity : Activity() {
         }
         c.addView(st)
         val keep = u.sw("Layar tetap menyala saat aplikasi dibuka", "Hanya selama jholy2 terlihat di layar; kembali normal saat keluar. Boros baterai.", P.bool(this, "keepOn", false)) { v ->
-            P.putBool(this, "keepOn", v)
-            if (v) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            P.putBool(this, "keepOn", v); applyKeep()
         }
         c.addView(keep.first)
-        if (P.bool(this, "keepOn", false)) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        keepNote = u.tv("", 12f, u.orange).apply { visibility = View.GONE; setPadding(u.dp(4), u.dp(4), 0, 0) }
+        c.addView(keepNote)
+        applyKeep()
         u.fold(c, "Soal “Tak pernah”", "\u201CTak pernah\u201D memakai batas waktu maksimum sistem; sebagian HP (mis. vivo) bisa membatasinya. Layar menyala terus = baterai cepat habis, jadi kembalikan setelah selesai.")
         screenRender = render
         render()
@@ -968,6 +982,21 @@ class MainActivity : Activity() {
         c.addView(u.tv("Health Bulan Terakhir", 15f, Color_WHITE, true).apply { setPadding(0, u.dp(12), 0, 0) })
         chart = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.BOTTOM }
         c.addView(chart, LinearLayout.LayoutParams(-1, u.dp(140)))
+        c.addView(u.btn("Samakan dengan Pengaturan vivo", false) {
+            val et = EditText(this).apply {
+                inputType = android.text.InputType.TYPE_CLASS_NUMBER; hint = "mis. 87"; setTextColor(Color_WHITE); setHintTextColor(u.grey)
+                val m = P.int(this@MainActivity, "healthManual", 0); if (m > 0) setText("" + m)
+            }
+            android.app.AlertDialog.Builder(this).setTitle("Kapasitas maksimum (Pengaturan vivo)")
+                .setMessage("Buka Pengaturan > Baterai > Kesehatan dan pengisian daya baterai, lalu isi angka \u201CKapasitas baterai maksimum\u201D.")
+                .setView(et)
+                .setPositiveButton("Simpan") { _, _ ->
+                    val v = et.text.toString().trim().toIntOrNull()
+                    if (v == null || v !in 50..100) toast("Isi angka 50\u2013100") else { P.putInt(this, "healthManual", v); refresh(); toast("Disamakan: " + v + "%") }
+                }
+                .setNeutralButton("Pakai ukuran app") { _, _ -> P.putInt(this, "healthManual", 0); refresh(); toast("Kembali ke ukuran app") }
+                .setNegativeButton("Batal", null).show()
+        })
         c.addView(u.btn("\u21BB Cek Ulang Health") {
             val i = ChargingHelper.read(this); if (i != null) History.record(this, i.healthPct)
             renderHistory(); refresh(); hvMsg.text = "Dihitung ulang dari data yang sama \u2014 riwayat bulan ini diperbarui, tidak diduplikasi."
@@ -1453,7 +1482,7 @@ class MainActivity : Activity() {
         val sotTxt = Calc.fmtMin(sot.remMin) + (if (sot.measured) "" else " (perkiraan awal)")
         tvPct.text = "$pct%"
         tvHot.text = "\u25CF " + Calc.tempLabel(i?.tempC ?: 0f); tvHot.setTextColor(if (tl == 2) u.red else if (tl == 1) u.orange else u.green)
-        tvBoros.text = if (dtxt == "-") "Drain per jam: sedang dihitung" else "Drain " + dtxt + " (" + Calc.n1(Anti.usedPct(this)) + "% dalam " + Calc.n2(Anti.windowHours(this)) + " jam)"
+        tvBoros.text = if (dtxt == "-") "Drain per jam: sedang dihitung" else if (Anti.drainIsRolling(this)) "Drain " + dtxt + " (rata-rata 24 jam terakhir; jendela baru mulai)" else "Drain " + dtxt + " (" + Calc.n1(Anti.usedPct(this)) + "% dalam " + Calc.n2(Anti.windowHours(this)) + " jam)"
         hBar.progress = pct; hBarTx.text = "Sisa $pct% \u2022 Sisa SOT " + sotTxt
         tTemp.text = if (i == null) "-" else Calc.n1(i.tempC.toDouble()) + "\u00B0C"
         tHealth.text = if (i == null || i.healthPct < 0) "-" else {
@@ -1496,7 +1525,10 @@ class MainActivity : Activity() {
             val mah = Calc.healthMah(ChargingHelper.DESIGN_MAH, i.healthPct)
             hvBig.text = "" + i.healthPct + "%"
             hvCalc.text = "" + ChargingHelper.DESIGN_MAH + " mAh \u00D7 " + i.healthPct + "% = " + mah + " mAh"
-            hvCur.text = "Kesehatan: " + mah + " mAh / " + ChargingHelper.DESIGN_MAH + " mAh (" + i.healthPct + "%)\nKapasitas penuh terukur: " + i.fullMah + " mAh (CHARGE_COUNTER \u00F7 level)"
+            val man = P.int(this, "healthManual", 0)
+            val measuredPct = Health.pct(i.fullMah, ChargingHelper.DESIGN_MAH)
+            hvCur.text = "Kesehatan: " + mah + " mAh / " + ChargingHelper.DESIGN_MAH + " mAh (" + i.healthPct + "%)\nKapasitas penuh terukur: " + i.fullMah + " mAh (CHARGE_COUNTER \u00F7 level) = " + measuredPct + "%" +
+                (if (man in 50..100) "\nAngka tampil disamakan dengan Pengaturan vivo (" + man + "%)." else "")
             hvBar.progress = i.healthPct
             hvLost.text = "Kapasitas hilang: " + (ChargingHelper.DESIGN_MAH - mah).coerceAtLeast(0) + " mAh dari " + ChargingHelper.DESIGN_MAH + " mAh."
         }

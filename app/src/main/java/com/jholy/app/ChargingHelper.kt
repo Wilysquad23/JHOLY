@@ -37,7 +37,10 @@ object ChargingHelper {
         val cc = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)
         val counterMah = if (cc <= 0 || cc == Int.MIN_VALUE) 0 else if (cc > 20000) cc / 1000 else cc
         val full = Health.full(counterMah, percent)
-        val health = Health.pct(full, DESIGN_MAH)
+        val measured = Health.pct(full, DESIGN_MAH)
+        // Pengguna boleh menyamakan dengan angka resmi di Pengaturan (fuel gauge vivo), yang bisa beda dari hitungan CHARGE_COUNTER.
+        val man = P.int(ctx, "healthManual", 0)
+        val health = if (man in 50..100) man else measured
         val cycle = i.getIntExtra(BatteryManager.EXTRA_CYCLE_COUNT, -1)
         val remain = if (!charging && currentMa > 50 && counterMah > 0) counterMah.toFloat() / currentMa else -1f
         return BatteryInfo(percent, temp, volt, currentMa, watt, charging, full, health, cycle, remain)

@@ -58,6 +58,7 @@ object Anti {
     const val SHARE_MIN = 0.10
 
     private var lastT = 0L
+    private var prevIdle = false
     private var pendIdleMs = 0L
     private var lastFlush = 0L
 
@@ -101,10 +102,13 @@ object Anti {
         if (P.int(c, "dInit", 0) == 0) { seed(c, pct); P.putInt(c, "dInit", 1) }
 
         val last = P.int(c, "dLast", -1)
-        if (lastT > 0L && !interactive && !i.charging && isNight(now)) {
-            val dt = now - lastT
-            if (dt > 0L && dt <= 90L * 60_000L) pendIdleMs += dt
-        }
+        // Idle sejati: layar mati, malam, tidak mengisi, dan TIDAK ada musik. Hanya selang yang kedua ujungnya idle dihitung,
+        // sehingga musik saat layar mati atau layar yang sempat menyala tidak dituduh sebagai wakelock.
+        val music = try { (c.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager).isMusicActive } catch (_: Exception) { false }
+        val idleNow = !interactive && !i.charging && isNight(now) && !music
+        val idleSpan = idleNow && prevIdle && lastT > 0L && now - lastT in 1L..(6L * 3600_000L)
+        if (idleSpan) pendIdleMs += now - lastT
+        prevIdle = idleNow
         lastT = now
         var changed = false
         if (last >= 0 && pct < last && !i.charging) {
@@ -112,7 +116,7 @@ object Anti {
             add(c, "disFull", drop); add(c, "disDay", drop)
             if (interactive) { add(c, "disFullOn", drop); add(c, "disDayOn", drop) }
             else { add(c, "disFullOff", drop); add(c, "disDayOff", drop) }
-            if (!interactive && isNight(now)) add(c, "idDrop", drop)
+            if (idleSpan) add(c, "idDrop", drop)
             changed = true
         }
         if (pct != last) { P.putInt(c, "dLast", pct); changed = true }
@@ -134,10 +138,13 @@ object Anti {
     /** Drain per jam jendela aktif; -1 kalau jendela belum 15 menit. */
     fun drainHr(c: Context): Double {
         val win = window(c); val hrs = windowHours(c, win)
-        if (hrs < 0.25) return -1.0
+        if (hrs < 1.0) { val s = Samples.drainPerHour(Samples.load(c)); return if (s > 0f) s.toDouble() else -1.0 }
         val used = usedPct(c, win)
         return Calc.drainPerHour(100.0, 100.0 - used, hrs)
     }
+
+    /** True kalau jendela aktif masih < 1 jam, sehingga angka diambil dari rata-rata 24 jam terakhir (saat tidak mengisi). */
+    fun drainIsRolling(c: Context): Boolean = windowHours(c, window(c)) < 1.0 && drainHr(c) > 0.0
 
     fun drainText(c: Context): String { val d = drainHr(c); return if (d < 0.0) "-" else Calc.n2(d) + "%/jam" }
 

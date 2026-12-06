@@ -101,7 +101,7 @@ object LogHelper {
         sb.append("Baterai terpakai: ").append(Calc.n1(used)).append("% (akumulasi penurunan, tanpa saat mengisi) | layar nyala ")
             .append(Calc.n1(P.float(c, if (win == 1) "disFullOn" else "disDayOn", 0f).toDouble())).append("% | layar mati ")
             .append(Calc.n1(P.float(c, if (win == 1) "disFullOff" else "disDayOff", 0f).toDouble())).append("%\n")
-        sb.append("Drain per jam = ").append(Calc.n1(used)).append(" / ").append(Calc.n2(hrs)).append(" = ").append(Anti.drainText(c)).append("\n")
+        sb.append("Drain per jam = ").append(Calc.n1(used)).append(" / ").append(Calc.n2(hrs)).append(" = ").append(Anti.drainText(c)).append(if (Anti.drainIsRolling(c)) " (jendela < 1 jam: memakai rata-rata 24 jam terakhir)" else "").append("\n")
         val ud = UsageStatsHelper.read(c, from)
         if (i != null) {
             val s = Anti.sot(c, i.percent, ud.screenMs, 0)
@@ -113,7 +113,7 @@ object LogHelper {
         }
         sb.append("Validasi SOT: layar menyala (event layar) ").append(UsageStatsHelper.fmt(ud.screenMs))
             .append(" | jumlah foreground app (event) ").append(UsageStatsHelper.fmt(ud.apps.sumOf { it.ms }))
-            .append(" | totalTimeInForeground (UsageStats) ").append(UsageStatsHelper.fmt(ud.aggFgMs)).append("\n")
+            .append(" | totalTimeInForeground (UsageStats) ").append(if (ud.aggFgMs > 0L) UsageStatsHelper.fmt(ud.aggFgMs) else "tidak tersedia (jendela bukan hari penuh)").append("\n")
         if (i != null) {
             sb.append("Kesehatan: ").append(ChargingHelper.DESIGN_MAH).append(" mAh x ").append(i.healthPct).append("% = ")
                 .append(Calc.healthMah(ChargingHelper.DESIGN_MAH, i.healthPct)).append(" mAh (kapasitas penuh terukur ").append(i.fullMah).append(" mAh)\n")

@@ -113,6 +113,7 @@ class BatteryMonitorService : Service() {
         for (b in 0 until 10) hold[b] = levels[b]
     }
 
+    private var vizLogAt = -16 * 60_000L
     @Volatile private var drawOk = false
     private val drawNow = Runnable { drawQueued = false; if (drawOk && musicNow && vizOk) draw() }
 
@@ -204,7 +205,8 @@ class BatteryMonitorService : Service() {
             }, Visualizer.getMaxCaptureRate(), false, true)
             v.setEnabled(true)
             viz = v; vizOk = true
-            Dbg.add(this, "viz: aktif, jeduk ikut bass lagu")
+            val tNow = SystemClock.elapsedRealtime()
+            if (tNow - vizLogAt > 15 * 60_000L) { vizLogAt = tNow; Dbg.add(this, "viz: aktif, jeduk ikut bass lagu") }
         } catch (e: Exception) {
             viz = null; vizOk = false
             Dbg.add(this, "viz: gagal (" + e.javaClass.simpleName + ": " + e.message + "), pakai ketukan tetap 280 ms")

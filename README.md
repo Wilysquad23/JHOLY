@@ -138,3 +138,12 @@ Enam bug v3.9.0 yang diperbaiki:
 
 Fitur baru: detektor app boros (latar ≥ 60 menit, ≥ 4× layar, porsi baterai ≥ 10%; tampil nama, layar, latar, drain/jam), idle drain semalam (turun > 5% = dugaan wakelock), kartu "Hemat Cerdas" (saran refresh rate, pemindaian Wi-Fi/Bluetooth, 5G→4G saat suhu ≥ 40°C atau drain > 10%/jam), pengingat batas cas 80/85/90%, notifikasi dengan Watt asli + suhu + drain/jam (hanya diperbarui saat isinya berubah), log harian otomatis di Download/JHOLY_LOGS. Tidak ada pembersih kill-all berkala.
 Batas jujur: Android tidak memberi waktu latar per app selain service foreground, dan jholy2 tidak bisa menghentikan pengisian atau memaksa-berhenti app tanpa izin sistem (tombolnya membuka pengaturan baterai app itu).
+
+## v3.9.2 - perbaikan dari log v3.9.1
+- **Idle drain tidak lagi menuduh musik sebagai wakelock.** Hanya selang waktu yang kedua ujungnya benar-benar idle (layar mati, malam, tidak mengisi, tidak ada musik) yang dihitung. Sebelumnya musik saat layar mati ikut masuk, dan penurunan % dihitung tanpa waktunya sehingga lajunya membengkak.
+- **Pembanding SOT (UsageStats) tidak lagi bocor dari hari lain.** Memakai bucket harian yang seluruhnya ada di dalam jendela; kalau jendela bukan hari penuh, tertulis "tidak tersedia" (sebelumnya muncul 2 jam 29 menit di jendela 5 menit).
+- **Drain per jam tidak lagi "-" di jam pertama setelah penuh.** Selama jendela < 1 jam, dipakai rata-rata 24 jam terakhir dan diberi label.
+- **Waktu latar per app diskalakan menurut porsi jendela** (bukan seluruh bucket harian).
+- **Kesehatan bisa disamakan dengan Pengaturan vivo.** Tombol "Samakan dengan Pengaturan vivo" di kartu Battery Health (mis. vivo menulis 87% sementara hitungan CHARGE_COUNTER app 79%). Angka terukur app tetap ditampilkan sebagai pembanding.
+- **Layar menyala saat Mode Hemat diperbaiki.** (1) "Layar tetap menyala saat aplikasi dibuka" otomatis dilepas selama Mode Hemat aktif, dengan keterangan di bawah tombolnya. (2) Waktu layar mati dibatasi menurut mode (Normal 60 dtk, Ekstra 30 dtk, Ultra 15 dtk) dan dikembalikan saat Mode Hemat mati, kecuali kamu sudah mengubahnya sendiri.
+- **Log lebih bersih:** baris "viz: aktif" paling sering sekali per 15 menit, sehingga peristiwa penting tidak terdorong keluar.
